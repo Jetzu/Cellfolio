@@ -1,0 +1,13 @@
+node_modules/
+dist/
+.figures/
+.sites-runtime/
+.env*
+.DS_Store
+*.log
+*.zip
+.test-*/
+output/
+
+release/
+.openai/
