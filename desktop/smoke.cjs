@@ -35,7 +35,7 @@ module.exports = async function audit(win) {
       if(!response.used||!response.text?.includes('Teal sample 48'))throw Error('Connected chat test failed '+JSON.stringify(response))
       console.log('Connected chat verified')
     }
-    const example=assets.find(o=>o.reactome&&o.category==='Reactome · protein')
+    const example=assets.find(o=>o.reactome&&o.category==='Proteins')
     const rxImage=new Image()
     rxImage.src=await loadIcon(example.id)
     await rxImage.decode()
@@ -61,6 +61,17 @@ module.exports = async function audit(win) {
     }
     await replaceDoc(template(3))
     if(!(await draftRead()).length)throw Error('Draft was not archived')
+    if(libraryCategories.length!==20||assets.some(o=>o.collections.length!==1))throw Error('Duplicate categories')
+    editText(null,240,230,26,{w:260,h:80})
+    typeSession.body.textContent='Signal response'
+    endType()
+    if(one()?.text!=='Signal response')throw Error('Text box commit failed')
+    openPanel('arrange')
+    acts.freeSize()
+    const width=document.querySelector('[data-field=w]'),height=one().h
+    width.value=340
+    width.dispatchEvent(new Event('change',{bubbles:true}))
+    if(one().w!==340||one().h!==height)throw Error('Free resize failed')
     return {ai,icons:assets.length,saved:read.doc.name,objects:read.doc.things.length,decoded:samples,origin:location.href}
   })()`)
   console.log('Cellfolio desktop test', JSON.stringify(summary))

@@ -914,3 +914,127 @@ dialog .importBox .row .border {
     max-width: 120px;
   }
 }
+.scaleModes {
+  display: grid;
+  grid-template-columns: 1.5fr 1fr;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  padding: 3px;
+  gap: 3px;
+}
+.scaleModes button {
+  font-size: 13px;
+  gap: 6px;
+  padding: 5px;
+}
+.scaleModes svg {
+  width: 16px;
+}
+.scaleHint {
+  font-size: 12px;
+  line-height: 1.45;
+  margin: 7px 0;
+  color: var(--dim);
+}
+#typeBox,
+#textDraft {
+  position: absolute;
+  background: transparent;
+  outline: 1.75px solid #7354e8;
+  display: flex;
+  align-items: center;
+  cursor: text;
+  user-select: text;
+  touch-action: auto;
+}
+#textDraft {
+  pointer-events: none;
+  outline: 1.5px dashed #7354e8;
+  background: #7354e809;
+}
+.typeBody {
+  padding: 0;
+  margin: 0;
+  outline: none;
+  flex: none;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: text;
+  cursor: text;
+  caret-color: #6541df;
+  min-height: 1em;
+}
+.typeBody:empty:before {
+  content: attr(data-hint);
+  font-weight: 400;
+  color: #9697ac;
+  pointer-events: none;
+}
+.typeBody sub,
+.typeBody sup {
+  font-size: 70%;
+  line-height: 0;
+}
+.typeBody::selection,
+.typeBody *::selection {
+  background: #dcd4ff;
+}
+.typeMeasure {
+  position: fixed;
+  left: -6000px;
+  top: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+#typeRibbon {
+  display: flex;
+  align-items: center;
+  position: absolute;
+  gap: 3px;
+  left: 50%;
+  transform: translateX(-50%);
+  top: 67px;
+  padding: 5px;
+  width: max-content;
+  max-width: calc(100% - 14px);
+  overflow: auto;
+  scrollbar-width: thin;
+  background: white;
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  box-shadow: 0 3px 14px #262a3b12;
+}
+#typeRibbon button {
+  min-width: 32px;
+  min-height: 32px;
+  padding: 6px;
+}
+#typeRibbon button svg {
+  width: 17px;
+  height: 17px;
+}
+#typeRibbon select,
+#typeRibbon input {
+  border: 1px solid var(--line);
+  font-size: 13px;
+  border-radius: 6px;
+  padding: 4px 5px;
+  width: 62px;
+  height: 32px;
+  flex-shrink: 0;
+}
+#typeRibbon select[data-style='family'] {
+  width: 118px;
+}
+#typeRibbon input[type='color'] {
+  width: 31px;
+  padding: 3px;
+  background: white;
+}
+#typeRibbon .sep {
+  margin: 0 3px;
+}
+#typeRibbon [data-type='done'] {
+  color: white;
+  background: #6646dc;
+}

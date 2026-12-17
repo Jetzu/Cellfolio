@@ -439,7 +439,7 @@ Object.assign(acts, {
   align: () => openPanel('arrange'),
   print: printFigure,
   flip: () => change(() => (one().flip = !one().flip)),
-  italic: () => change(() => (one().italic = !one().italic)),
+  italic: () => changeEmphasis('italic'),
   dash: () => change(() => (one().dashed = !one().dashed)),
   grid: () => {
     snap = !snap

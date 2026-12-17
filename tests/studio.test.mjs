@@ -2,7 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { mkdtempSync, rmSync } from 'node:fs'
 import vm from 'node:vm'
-import { engine, read, catalog, root, sourceSvg } from '../scripts/common.mjs'
+import { engine, read, catalog, root, sourceSvg, library } from '../scripts/common.mjs'
 import { diskStore } from '../scripts/store.mjs'
 import { service } from '../server/api.mjs'
 
@@ -81,4 +81,68 @@ test('Reactome entries include original illustration and attribution links', () 
     assert.equal(o.license, 'cc-by-4.0')
     assert.ok(o.author && graphics.credit(o).includes(o.reactome + '.svg'))
   }
+})
+
+test('Each icon has one subject and keeps searchable publisher information', () => {
+  const assets = engine.search('macrophage', 50)
+  assert.ok(assets.some((o) => o.category === 'Cells'))
+  const { categoryForSource } = engine
+  for (const category of ['Cell_types', 'Cell_lines', 'Reactome · cell type'])
+    assert.equal(categoryForSource(category), 'Cells')
+  for (const item of library) {
+    assert.ok(item.sourceCategory)
+    assert.deepEqual(item.collections, [item.category])
+    if (['Cell_types', 'Cell_lines', 'Reactome · cell type', 'Cells'].includes(item.sourceCategory))
+      assert.equal(item.category, 'Cells')
+    assert.doesNotMatch(item.category, /Reactome|Health ·|_/)
+  }
+  assert.equal(library.find((o) => o.name === 'T cell receptor').category, 'Proteins')
+  assert.equal(library.find((o) => o.name === 'flow-cytometer-cell-sorter').category, 'Lab equipment')
+  assert.equal(library.find((o) => o.name === 'megakaryocyte').category, 'Cells')
+  assert.equal(new Set(library.map((o) => o.category)).size, 20)
+})
+test('Free and proportional handles anchor the opposite corner, including after rotation', () => {
+  const g = vm.runInThisContext('(' + read('public/geometry.js') + ')()')
+  const box = { x: 20, y: 10, w: 100, h: 50 }
+  assert.deepEqual(g.resizedBox(box, 3, 80, 40, true), { x: 20, y: 10, w: 180, h: 90 })
+  assert.deepEqual(g.resizedBox(box, 3, 80, 0, false), { x: 20, y: 10, w: 180, h: 50 })
+  assert.deepEqual(g.resizedBox(box, 5, 20, 50, false), { x: 40, y: 10, w: 80, h: 50 })
+  assert.deepEqual(g.resizedBox({ ...box, rot: 90 }, 6, 0, 20, false), { x: 10, y: 20, w: 120, h: 50 })
+  const src = [
+    { ...box, x: 40, w: 20 },
+    { ...box, x: 100, w: 20 },
+  ]
+  const dest = structuredClone(src)
+  g.stretch(dest, src, box, { ...box, w: 200 })
+  assert.deepEqual(
+    dest.map((o) => [o.x, o.y, o.w, o.h]),
+    [
+      [60, 10, 40, 50],
+      [180, 10, 40, 50],
+    ],
+  )
+})
+test('Text retains hard and soft breaks and partial emphasis through save and SVG export', () => {
+  const draw = vm.runInNewContext(read('public/render.js') + ';drawTextBox')
+  const t = {
+    ...engine.txt('CD4+\nT cells', 130, 70),
+    runs: [
+      [0, 3, 0],
+      [3, 4, 9],
+      [4, 12, 2],
+    ],
+    wraps: [7],
+    family: 'Georgia',
+    leading: 1.5,
+  }
+  const validate = (o) => engine.validate({ name: 'Text', w: 500, h: 400, things: [o] }).things[0]
+  const saved = validate(t)
+  const svg = draw(saved)
+  assert.equal((svg.match(/<text /g) || []).length, 3)
+  assert.match(svg, /baseline-shift="super"/)
+  assert.match(svg, /font-family="Georgia/)
+  assert.match(svg, /font-style="italic"/)
+  const bad = validate({ ...t, family: 'bad" script', runs: [[0, 3, 'invalid']], wraps: [-1] })
+  assert.ok(!bad.runs && !bad.wraps && !bad.family)
+  assert.doesNotMatch(draw(validate({ ...t, text: '<script> & hello' })), /<script>/)
 })

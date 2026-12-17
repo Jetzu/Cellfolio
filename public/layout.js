@@ -43,40 +43,115 @@ function createEngine(library) {
     b305: 'Mouse',
   }))
     if (index.has(i)) index.get(i).label = l
-  const collections = {
-    Reactome: (a) => a.category.startsWith('Reactome · '),
-    Health: (a) => a.author === 'Health Icons',
-    Lab: (a) =>
-      /lab_apparatus|equipment|cell_culture|devices|imaging|diagnostics|procedures/i.test(a.category),
-    Cells: (a) =>
-      ['Cells', 'Cell_types', 'Cell_lines', 'Reactome · cell type'].includes(a.category) ||
-      (/\b(cells?|t lymphocyte|lymphocytes?|macrophages?|monocytes?|erythrocytes?|neutrophils?|granulocytes?|platelets?|adipocytes?|astrocytes?|hepatocytes?|leukocytes?|osteoblasts?|osteoclasts?|microglia|neurons?|fibroblasts?|dendritic|plasmablast|eosinophil|basophil|keratinocyte|myelocyte|promyelocyte|oocyte|sperm)\b/.test(
-        clean(a.name),
+  // Preserve the publisher's classification for attribution and search. Browsing
+  // uses exactly one subject per item, independent of which pack supplied it.
+  const subjects = {
+    Cells: ['Cells', 'Cell_types', 'Cell_lines', 'Reactome · cell type'],
+    Proteins: [
+      'Proteins',
+      'Receptors_channels',
+      'Peptides',
+      'Reactome · protein',
+      'Reactome · receptor',
+      'Reactome · transporter',
+    ],
+    'Cell structures': ['Intracellular_components', 'Reactome · cell element', 'Extracellular_matrix'],
+    Membranes: ['Cell_membrane'],
+    'DNA & RNA': ['Genetics', 'Genomics', 'Nucleic_acids'],
+    'Molecules & chemistry': ['Reactome · compound', 'Chemistry', 'Amino-Acids', 'Nanotechnology'],
+    'Anatomy & tissues': [
+      'Human_physiology',
+      'Tissues',
+      'Reactome · human tissue',
+      'Health · body',
+      'Neuroscience',
+    ],
+    'Blood & immunity': ['Blood_Immunology', 'Health · blood'],
+    'Lab equipment': [
+      'Lab_apparatus',
+      'Imaging',
+      'Cell_culture',
+      'Health · devices',
+      'Health · diagnostics',
+    ],
+    'Health & medicine': [
+      'Health · specialties',
+      'Health · conditions',
+      'Oncology',
+      'Procedures',
+      'Health · contraceptives',
+      'Health · zoonoses',
+    ],
+    'Drugs & treatments': ['Reactome · therapeutic', 'Health · medications'],
+    'People & activities': [
+      'People-Other',
+      'Health · people',
+      'Health · exercise',
+      'Health · emotions',
+      'Health · nutrition',
+    ],
+    'Microbes & parasites': ['Microbiology', 'Parasites'],
+    Animals: ['Animals'],
+    Viruses: ['Viruses'],
+    'Plants & algae': ['Plants_Algae'],
+    'Safety & protection': ['Safety_symbols', 'Health · ppe'],
+    'Computing & data': [
+      'Molecular_modelling',
+      'Computer_hardware',
+      'Machine_Learning',
+      'Chemo-_and_Bioinformatics',
+      'Scientific_graphs',
+      'Health · graphs',
+    ],
+    'Symbols & arrows': ['Reactome · arrow', 'Health · symbols', 'Health · shapes'],
+    'Objects & scenes': [
+      'Reactome · background',
+      'General_items',
+      'Health · places',
+      'Health · objects',
+      'Health · vehicles',
+    ],
+  }
+  const lookup = new Map(Object.entries(subjects).flatMap(([key, values]) => values.map((v) => [v, key])))
+  function subject(source, name) {
+    const base = lookup.get(source) || source
+    if (base === 'Cells' || base === 'Proteins') return base
+    const n = clean(name)
+    if (/cell (nucle[iu]|actine|intermediate|microtubule)|platelet dense tubular/.test(n))
+      return 'Cell structures'
+    if (/cell (scraper|sorter|cultu|cultiv)|cytometer/.test(n)) return 'Lab equipment'
+    if (
+      /\b(antibod(?:y|ies)|immunoglobulin|receptors?|proteins?|enzymes?|granzymes?|integrin|collagen|channel|histone|kinase|polymerase|tubulin|hemoglobin|insulin|antigen|fibrin|cytokine|igg|iga|igm|ige|igd)\b/.test(
+        n,
+      )
+    )
+      return 'Proteins'
+    if (/^(?:emptycell|emtpycell) (?:\d|oval|squarerounded|vacuole)/.test(n)) return 'Cells'
+    if (
+      /\b(cells?|[a-z]*cytes?|[a-z]*blasts?|macrophages?|neutrophils?|platelets?|platetelets?|microglia|neurons?|eosinophils?|basophils?|sperm|glia|ipscs?)\b/.test(
+        n,
       ) &&
-        !/cell (membrane|division|cycle|culture|signaling)/.test(clean(a.name)) &&
-        a.category !== 'Proteins'),
-    Proteins: (a) =>
-      [
-        'Proteins',
-        'Receptors_channels',
-        'Peptides',
-        'Reactome · protein',
-        'Reactome · receptor',
-        'Reactome · transporter',
-      ].includes(a.category) ||
-      (/\b(protein|receptors?|enzymes?|antibodies|antibody|antigen|igg|iga|igm|ige|igd|cytokine|integrin|collagen|channel|histone|kinase|polymerase|tubulin|hemoglobin|insulin)\b/.test(
-        clean(a.name),
-      ) &&
-        a.category !== 'Cells'),
+      !/embryo|cell (growth|division|cycle|membrane|signaling|wall)|neuron development/.test(n)
+    )
+      return 'Cells'
+    if (
+      /\b(dna|rna|mrna|trna|rrna|chromosome|centromere|nucleotide|nucleic acid)\b/.test(n) &&
+      base === 'Cell structures'
+    )
+      return 'DNA & RNA'
+    if (/\b(membrane|phospholipid|bilayer)\b/.test(n) && base === 'Cell structures') return 'Membranes'
+    return base
   }
   for (const a of library) {
-    a.collections = Object.keys(collections).filter((k) => collections[k](a))
-    if (a.category === 'Proteins' || a.category === 'Cells') a.label = a.name
+    a.sourceCategory ??= a.category
+    if (a.sourceCategory === 'Proteins' || a.sourceCategory === 'Cells') a.label = a.name
+    a.category = subject(a.sourceCategory, a.name)
+    a.collections = [a.category]
   }
   const terms = library.map((a) => ({
     a,
     title: clean(a.label || a.name),
-    detail: clean([a.name, a.category, a.tags, ...a.collections].join(' ')),
+    detail: clean([a.name, a.category, a.sourceCategory, a.tags].join(' ')),
   }))
   function search(query, limit = 12) {
     const q = clean(query),
@@ -299,7 +374,43 @@ function createEngine(library) {
       } else {
         a.color = color(o.color) ? o.color : '#27324c'
         if (o.kind === 'text') {
-          a.text = text(o.text, 240)
+          text(o.text, 4000)
+          requireValue(o.text.length <= 4000, 'Use up to 4,000 characters per text box.')
+          a.text = o.text
+          if (
+            ['Arial', 'Helvetica', 'Georgia', 'Times New Roman', 'Verdana', 'Courier New'].includes(
+              o.family,
+            )
+          )
+            a.family = o.family
+          if (number(o.leading, 1, 2.5)) a.leading = o.leading
+          if (o.underline === true) a.underline = true
+          const length = a.text.length
+          if (
+            Array.isArray(o.wraps) &&
+            o.wraps.length < length &&
+            o.wraps.every(
+              (v, i) => Number.isInteger(v) && v > 0 && v < length && (!i || v > o.wraps[i - 1]),
+            )
+          )
+            a.wraps = o.wraps
+          if (
+            Array.isArray(o.runs) &&
+            o.runs.length &&
+            o.runs.length <= length &&
+            o.runs.every(
+              (r, i) =>
+                Array.isArray(r) &&
+                r.length === 3 &&
+                r.every(Number.isInteger) &&
+                r[0] === (i ? o.runs[i - 1][1] : 0) &&
+                r[1] > r[0] &&
+                r[2] >= 0 &&
+                r[2] < 24,
+            ) &&
+            o.runs.at(-1)[1] === length
+          )
+            a.runs = o.runs
           a.fs = number(o.fs, 0.01, 5000) ? o.fs : 24
         } else if (number(o.weight, 0.1, 100)) a.weight = o.weight
       }
@@ -512,5 +623,18 @@ function createEngine(library) {
     if (name) d.name = text(name)
     return d
   }
-  return { compose, search, validate, templates, fromTemplate, presets, item, pic, txt, line, template }
+  return {
+    categoryForSource: (category) => lookup.get(category),
+    compose,
+    search,
+    validate,
+    templates,
+    fromTemplate,
+    presets,
+    item,
+    pic,
+    txt,
+    line,
+    template,
+  }
 }

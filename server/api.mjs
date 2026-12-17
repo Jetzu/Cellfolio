@@ -24,7 +24,13 @@ const properties = {
   w: num,
   h: num,
   key: str('Library icon ID'),
-  text: str('Label text', 240),
+  text: str('Text box contents', 4000),
+  family: {
+    type: 'string',
+    enum: ['Arial', 'Helvetica', 'Georgia', 'Times New Roman', 'Verdana', 'Courier New'],
+  },
+  leading: { type: 'number', minimum: 1, maximum: 2.5 },
+  underline: { type: 'boolean' },
   fs: num,
   color: str('Hex color, e.g. #285467'),
   weight: num,
@@ -264,6 +270,10 @@ export function service(engine, store, origin) {
           'Unknown object or property',
         )
         ensure(!fields.kind || fields.kind === o.kind, 'To change kind, omit and add a replacement')
+        if ('text' in fields && fields.text !== o.text) {
+          delete o.wraps
+          delete o.runs
+        }
         Object.assign(o, fields)
       }
       const omit = new Set(args.omit || [])
@@ -276,7 +286,7 @@ export function service(engine, store, origin) {
     const { method, id, params } = message
     const base = { jsonrpc: '2.0', id: id ?? null }
     if (method?.startsWith('notifications/')) return null
-    const info = { name: 'cellfolio', version: '2.3.0' },
+    const info = { name: 'cellfolio', version: '2.4.0' },
       capabilities = { tools: {} }
     if (method === 'server/discover')
       return { ...base, result: { supportedVersions: ['2026-07-28'], capabilities, serverInfo: info } }

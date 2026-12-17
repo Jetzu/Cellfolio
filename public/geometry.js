@@ -95,6 +95,39 @@ function createGeometry() {
       if (p.weight) o.weight = Math.max(0.1, Math.min(100, p.weight * ratio))
     }
   }
+  // Corner handles use both axes. A side handle constrains the drag to its local axis.
+  function resizedBox(p, handle, dx, dy, proportional) {
+    const [sx, sy] = [[-1, -1], [1, -1], [-1, 1], [1, 1], null, [-1, 0], [1, 0], [0, -1], [0, 1]][handle]
+    const [a, b] = rotate(dx, dy, -(p.rot || 0))
+    let w = p.w + sx * a,
+      h = p.h + sy * b
+    const f =
+      proportional && sx && sy && p.w && p.h
+        ? Math.max(0.02, (p.w * w + p.h * h) / (p.w * p.w + p.h * p.h))
+        : null
+    if (f !== null) {
+      w = p.w * f
+      h = p.h * f
+    }
+    const line = ['arrow', 'leader', 'line'].includes(p.kind)
+    w = Math.max(line ? 0 : 1, w)
+    h = Math.max(line ? 0 : 1, h)
+    const [x, y] = rotate(((w - p.w) * sx) / 2, ((h - p.h) * sy) / 2, p.rot || 0)
+    return { x: p.x + (p.w - w) / 2 + x, y: p.y + (p.h - h) / 2 + y, w, h }
+  }
+  function stretch(dest, src, box, next) {
+    const sx = next.w / (box.w || 1),
+      sy = next.h / (box.h || 1)
+    for (const [i, p] of src.entries()) {
+      const o = dest[i]
+      o.w = p.w * sx
+      o.h = p.h * sy
+      o.x = next.x + (p.x - box.x) * sx
+      o.y = next.y + (p.y - box.y) * sy
+      if (p.fs) o.fs = p.fs
+      if (p.weight) o.weight = p.weight
+    }
+  }
   function guide(source, others, axis, delta, tolerance) {
     const size = axis === 'x' ? 'w' : 'h'
     let best
@@ -145,5 +178,5 @@ function createGeometry() {
       })
     }
   }
-  return { bounds, box, units, marquee, arrange, transform, guide, connect }
+  return { bounds, box, units, marquee, arrange, transform, resizedBox, stretch, guide, connect }
 }

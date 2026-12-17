@@ -169,6 +169,7 @@ function canvas() {
   })
   $('#paper').style.backgroundSize = 20 * scale + 'px ' + 20 * scale + 'px'
   $('#paper').innerHTML = svgDoc(doc, true)
+  if (typeSession) positionEditor()
   $('#percent').textContent = Math.round(100 * scale) + '%'
   $('#stage').style.cursor = mode === 'hand' ? 'grab' : mode === 'select' ? 'default' : 'crosshair'
   $('#stage').className = mode
@@ -197,13 +198,22 @@ function paint() {
         panel === 'arrange' ? 'active' : '',
       ) +
       sep +
+      (sel.length > 1 || !isLine(o)
+        ? btn(
+            'ratio',
+            lockRatio ? 'link' : 'unlink',
+            lockRatio ? 'Keep ratio' : 'Free size',
+            lockRatio ? 'Proportional resize · switch to free' : 'Free resize · lock proportions',
+            'toolCaption ' + (lockRatio ? 'active' : ''),
+          )
+        : '') +
       advancedOptions(o) +
       (sel.length === 1 && o.src && !o.trace
         ? btn('reuseImage', 'image-plus', 'Make icon', 'Save image to My icons', 'toolCaption')
         : '') +
       (sel.length === 1
         ? (o.kind === 'text'
-            ? btn('edit', 'pencil', '', 'Edit label') +
+            ? btn('edit', 'pencil', 'Edit text', 'Edit text and formatting', 'toolCaption') +
               '<input title="Font size" id="font" type="number" min="6" max="200" value="' +
               Math.round(o.fs) +
               '">' +
@@ -379,7 +389,7 @@ function panelUI() {
               '">' +
               esc(key.replaceAll('_', ' ')) +
               ' <small>' +
-              assets.filter((a) => a.category === key || a.collections.includes(key)).length +
+              assets.filter((a) => a.category === key).length +
               '</small></button>',
           )
           .join('') +
@@ -438,6 +448,14 @@ function panelUI() {
         .join('')
     if (panel === 'text')
       l.innerHTML =
+        btn(
+          'mode-text',
+          'text-cursor-input',
+          'Draw text box',
+          'Click or drag on the canvas',
+          'border wide',
+        ) +
+        '<p class="sub">Click or drag on the canvas. Double-click text to edit it in place.</p><h3>Text styles</h3>' +
         [
           ['Heading', 46],
           ['Subheading', 34],
@@ -457,7 +475,7 @@ function panelUI() {
                 '</span>',
             ),
           )
-          .join('') + '<p class="sub">Double-click a label on the canvas to edit its text.</p>'
+          .join('')
   }
   icons()
   canvas()
@@ -470,29 +488,14 @@ function gallery() {
   const words = fmt(query).trim().split(' '),
     results = ordered.filter(
       (o) =>
-        (!cat || o.category === cat || o.collections.includes(cat)) &&
+        (!cat || o.category === cat) &&
         (!favOnly || favs.includes(o.id)) &&
         words.every((w) =>
-          fmt([o.name, o.tags, o.category, o.label, o.author, ...o.collections].join(' ')).includes(w),
+          fmt([o.name, o.tags, o.category, o.label, o.author, o.sourceCategory].join(' ')).includes(w),
         ),
     )
-  if (cat === 'Health') {
-    const order = [
-      'body',
-      'blood',
-      'diagnostics',
-      'devices',
-      'conditions',
-      'medications',
-      'specialties',
-      'people',
-      'ppe',
-    ]
-    const rank = (o) => order.indexOf(o.category.split(' · ')[1]) + 1 || 100
-    results.sort((a, b) => rank(a) - rank(b))
-  }
   if (cat === 'Proteins' || cat === 'Cells')
-    results.sort((a, b) => Number(b.category === cat) - Number(a.category === cat))
+    results.sort((a, b) => Number(b.sourceCategory === cat) - Number(a.sourceCategory === cat))
   if (query.trim())
     results.sort((a, b) => Number(fmt(nameOf(b)) === fmt(query)) - Number(fmt(nameOf(a)) === fmt(query)))
   let n = 0,
@@ -615,7 +618,7 @@ function setSelection(a) {
 }
 const stage = $('#stage')
 stage.onpointerdown = (e) => {
-  if (drag) return
+  if (drag || typeSession) return
   // macOS may translate Control + primary click to a secondary button event.
   if (e.button === 2) {
     const target = e.target.closest('[data-id]')
@@ -701,6 +704,22 @@ stage.onpointermove = (e) => {
     canvas()
     return
   }
+  if (d.mode === 'text') {
+    let box = $('#textDraft')
+    if (!box) {
+      box = document.createElement('div')
+      box.id = 'textDraft'
+      stage.append(box)
+    }
+    const page = $('#paper')
+    Object.assign(box.style, {
+      left: page.offsetLeft + Math.min(d.x, x) * scale + 'px',
+      top: page.offsetTop + Math.min(d.y, y) * scale + 'px',
+      width: Math.abs(x - d.x) * scale + 'px',
+      height: Math.abs(y - d.y) * scale + 'px',
+    })
+    return
+  }
   if (!d.moved && d.dragIds) sel = d.dragIds
   if (d.mode === 'move' && snap && !e.ctrlKey && !e.metaKey) {
     const p = d.orig[0]
@@ -752,26 +771,14 @@ stage.onpointermove = (e) => {
     transformDrag(d, x, y, e.shiftKey)
   } else if (d.mode === 'resize') {
     const o = one(),
-      p = d.orig[0],
-      left = d.handle % 2 === 0,
-      top = d.handle < 2
-    let theta = (p.rot * Math.PI) / 180,
-      c = Math.cos(theta),
-      s = Math.sin(theta),
-      aw = p.w + (left ? -1 : 1) * (c * a + s * b),
-      ah = p.h + (top ? -1 : 1) * (-s * a + c * b)
-    if (['icon', 'text', 'image'].includes(p.kind) && (!e.shiftKey || p.kind === 'text')) {
-      const f = Math.max(0.08, (p.w * aw + p.h * ah) / (p.w * p.w + p.h * p.h))
-      aw = p.w * f
-      ah = p.h * f
-      if (p.fs) o.fs = p.fs * f
+      p = d.orig[0]
+    const proportional = d.handle < 4 && (isLine(p) ? e.shiftKey : lockRatio !== e.shiftKey)
+    Object.assign(o, geo.resizedBox(p, d.handle, a, b, proportional))
+    if (p.fs) {
+      o.fs = proportional ? (p.fs * o.w) / p.w : p.fs
+      if (!proportional) reflowText(o)
+      else o.lines = p.lines
     }
-    o.w = Math.max(p.fs ? 1 : 0, aw)
-    o.h = Math.max(p.fs ? 1 : 0, ah)
-    let vx = ((o.w - p.w) * (left ? -1 : 1)) / 2,
-      vy = ((o.h - p.h) * (top ? -1 : 1)) / 2
-    o.x = p.x + (p.w - o.w) / 2 + c * vx - s * vy
-    o.y = p.y + (p.h - o.h) / 2 + s * vx + c * vy
   } else if (d.mode !== 'text') {
     if (e.shiftKey) {
       if (['line', 'arrow', 'leader', 'membrane', 'helix'].includes(d.mode)) {
@@ -807,7 +814,11 @@ stage.onpointercancel = stage.onpointerup = (e) => {
   if (d.mode === 'pan') return
   if (d.mode === 'text') {
     tool('select')
-    editText(null, d.x, d.y)
+    const [u, v] = pos(e)
+    $('#textDraft')?.remove()
+    if (Math.abs(u - d.x) * scale >= 10)
+      editText(null, Math.min(u, d.x), Math.min(v, d.y), 28, { w: Math.abs(u - d.x), h: Math.abs(v - d.y) })
+    else editText(null, d.x, d.y, 28, { w: Math.min(300, doc.w * 0.5), h: 0 })
     return
   }
   if (!['move', 'resize', 'turn', 'curve'].includes(d.mode)) {
@@ -858,28 +869,6 @@ function modal(title, body, ok, fn) {
   }
   icons()
   dialog.showModal()
-}
-function editText(o, x = doc.w / 2, y = doc.h / 2, fs = 28) {
-  modal(
-    o ? 'Edit text' : 'Add text',
-    '<input id="label" required maxlength="160" placeholder="Enter a label" value="' +
-      esc(o?.text) +
-      '" autofocus>',
-    o ? 'Apply' : 'Add text',
-    () => {
-      const t = $('#label').value.trim()
-      if (!t) return
-      if (o)
-        change(() => {
-          const cx = o.x + o.w / 2
-          o.text = t
-          o.w = t.length * o.fs * 0.62
-          o.x = cx - o.w / 2
-        })
-      else inserted(txt(t, x, y, fs, fs > 30))
-    },
-  )
-  $('#label').select()
 }
 function download(data, type, ext, name = doc.name) {
   const a = document.createElement('a')
@@ -1144,7 +1133,7 @@ const acts = {
       })
   },
   duplicate: () => pasteItems(current()),
-  bold: () => change(() => (one().bold = !one().bold)),
+  bold: () => changeEmphasis('bold'),
   edit: () => editText(one()),
   rotate: () => change(() => (one().rot = (one().rot + 15) % 360)),
   front: () =>
@@ -1160,7 +1149,7 @@ const acts = {
   help: () =>
     modal(
       'Working in Cellfolio',
-      '<p class="sub">Drag right to enclose objects or left to include anything touched. Shift adds to the selection, Option / Alt subtracts. Drag the circular handle to rotate. Right-click a selection to align, distribute or group objects. Open Arrange to enter dimensions or connect objects.</p><div class="kb"><span>Select / pan</span><b>V / H</b><span>Text / arrow / line</span><b>T / A / L</b><span>Rectangle / ellipse</span><b>R / O</b><span>Duplicate while dragging</span><b>Alt / ⌥</b><span>Constrain movement or angle</span><b>Shift</b><span>Bypass snapping</span><b>Ctrl / ⌘</b><span>Copy / paste style</span><b>⌘ ⌥ C / V</b><span>Multiple selection</span><b>Shift / ⌥ / Ctrl / ⌘ + click</b><span>Group / ungroup</span><b>Ctrl / ⌘ G</b><span>Duplicate</span><b>Ctrl / ⌘ D</b><span>Undo</span><b>Ctrl / ⌘ Z</b><span>Save project</span><b>Ctrl / ⌘ S</b></div><p class="sub">Use Build for automatic layouts. Your canvas autosaves locally. Save a copy to Projects to access it via MCP. Use Layers to lock or hide objects. Uploaded images are rasterized. See File → Artwork credits for license details.</p>',
+      '<p class="sub">Drag right to enclose objects or left to include anything touched. Shift adds to the selection, Option / Alt subtracts. Drag the circular handle to rotate. Right-click a selection to align, distribute or group objects. Drag a side handle to change only width or height. Choose Free or Proportional in Arrange. Double-click text to edit it on the canvas. Enter adds a line, Ctrl or ⌘ + Enter confirms and Escape cancels. Open Arrange to enter dimensions or connect objects.</p><div class="kb"><span>Select / pan</span><b>V / H</b><span>Text / arrow / line</span><b>T / A / L</b><span>Rectangle / ellipse</span><b>R / O</b><span>Duplicate while dragging</span><b>Alt / ⌥</b><span>Constrain movement or angle</span><b>Shift</b><span>Bypass snapping</span><b>Ctrl / ⌘</b><span>Copy / paste style</span><b>⌘ ⌥ C / V</b><span>Multiple selection</span><b>Shift / ⌥ / Ctrl / ⌘ + click</b><span>Group / ungroup</span><b>Ctrl / ⌘ G</b><span>Duplicate</span><b>Ctrl / ⌘ D</b><span>Undo</span><b>Ctrl / ⌘ Z</b><span>Save project</span><b>Ctrl / ⌘ S</b></div><p class="sub">Use Build for automatic layouts. Your canvas autosaves locally. Save a copy to Projects to access it via MCP. Use Layers to lock or hide objects. Uploaded images are rasterized. See File → Artwork credits for license details.</p>',
     ),
 }
 document.addEventListener('pointerdown', (e) => {
@@ -1235,12 +1224,8 @@ $('#options').onchange = (e) => {
   if (!o) return
   change(() => {
     if (el.id === 'font') {
-      let f = Math.max(6, Math.min(200, +el.value)) / o.fs
-      o.x += (o.w * (1 - f)) / 2
-      o.y += (o.h * (1 - f)) / 2
-      o.w *= f
-      o.h *= f
-      o.fs *= f
+      o.fs = Math.max(6, Math.min(200, +el.value))
+      reflowText(o, true)
     } else if (el.id === 'weight') o.weight = Math.max(1, Math.min(30, Number(el.value)))
     else if (el.id === 'color') o.color = el.value
     else if (el.id === 'hue') o.hue = +el.value
@@ -1248,6 +1233,7 @@ $('#options').onchange = (e) => {
   })
 }
 document.addEventListener('keydown', (e) => {
+  if (typeSession) return
   if (!home.hidden && e.key === 'Escape' && !dialog.open && e.target.tagName !== 'INPUT') {
     if (closeFigureMenu(true)) return
     closeHome()
@@ -1282,6 +1268,11 @@ document.addEventListener('keydown', (e) => {
       e.preventDefault()
       fn()
     }
+    return
+  }
+  if (k === 'enter' && sel.length === 1 && one()?.kind === 'text') {
+    e.preventDefault()
+    editText(one())
     return
   }
   if (k === ' ') {

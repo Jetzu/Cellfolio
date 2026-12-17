@@ -7,7 +7,7 @@ import { execFileSync } from 'node:child_process'
 const root = fileURLToPath(new URL('../', import.meta.url))
 const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'cellfolio-stage-'))
 const out = path.join(root, 'release')
-const version = '2.3.0'
+const version = '2.4.0'
 try {
   for (const entry of [
     'public',
@@ -57,9 +57,12 @@ try {
     })
     if (platform === 'darwin' && arch === 'arm64' && process.platform === 'darwin') {
       const dest = path.join(result[0], 'Cellfolio.app/Contents/Resources/CellfolioAssistant')
+      // Compile a stable copy even when the working tree is on a synced volume.
+      const source = path.join(dir, 'Assistant.swift')
+      await fs.copyFile(path.join(root, 'desktop/Assistant.swift'), source)
       execFileSync(
         'swiftc',
-        ['-parse-as-library', '-target', 'arm64-apple-macos26.0', 'desktop/Assistant.swift', '-o', dest],
+        ['-parse-as-library', '-target', 'arm64-apple-macos26.0', source, '-o', dest],
         { stdio: 'inherit' },
       )
     }

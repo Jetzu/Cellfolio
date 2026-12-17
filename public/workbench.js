@@ -6,10 +6,25 @@ let smart = true,
 const pageBox = () => ({ x: 0, y: 0, w: doc.w, h: doc.h })
 const round = (n) => Math.round(n * 100) / 100
 const isLine = (o) => ['arrow', 'line', 'leader'].includes(o.kind)
-const libraryCategories = [...new Set(['Cells', 'Proteins', 'Lab', 'Health', 'Reactome', ...categories])]
+const libraryCategories = categories
 let pins = []
 try {
-  pins = JSON.parse(localStorage.cfCategoryPins || '[]').filter((k) => libraryCategories.includes(k))
+  lockRatio = localStorage.cfScaleMode !== 'free'
+  const renamed = new Map(assets.map((o) => [o.sourceCategory, engine.categoryForSource(o.sourceCategory)]))
+  for (const [old, key] of [
+    ['Lab', 'Lab equipment'],
+    ['Health', 'Health & medicine'],
+    ['Cell_types', 'Cells'],
+    ['Cell_lines', 'Cells'],
+  ])
+    renamed.set(old, key)
+  pins = [
+    ...new Set(
+      JSON.parse(localStorage.cfCategoryPins || '[]')
+        .map((k) => (libraryCategories.includes(k) ? k : renamed.get(k)))
+        .filter((k) => libraryCategories.includes(k)),
+    ),
+  ]
 } catch {}
 function pinControls() {
   const button = $('[data-a=pin]')
@@ -27,6 +42,13 @@ function pinControls() {
 function openPanel(key) {
   panel = key
   panelUI()
+  paint()
+}
+function setScaleMode(keep) {
+  lockRatio = keep
+  try {
+    localStorage.cfScaleMode = keep ? 'proportional' : 'free'
+  } catch {}
   paint()
 }
 function handles() {
@@ -57,6 +79,10 @@ function handles() {
       [b.w, b.h],
       [b.w / 2, -25 / scale],
     ]
+    if (list.length > 1 || !isLine(b)) {
+      if (b.h * scale > 24) knobs.push([0, b.h / 2, 5], [b.w, b.h / 2, 6])
+      if (b.w * scale > 24) knobs.push([b.w / 2, 0, 7], [b.w / 2, b.h, 8])
+    }
     html += outline(
       b,
       '<path pointer-events="none" d="M' +
@@ -70,9 +96,9 @@ function handles() {
         '"/>' +
         knobs
           .map(
-            ([x, y], i) =>
+            ([x, y, handle], i) =>
               '<circle data-h="' +
-              (i === 4 ? 'turn' : i) +
+              (i === 4 ? 'turn' : (handle ?? i)) +
               '" cx="' +
               x +
               '" cy="' +
@@ -84,7 +110,15 @@ function handles() {
               '" stroke-width="' +
               1.6 / scale +
               '" fill="white" style="cursor:' +
-              (i === 4 ? 'grab' : i === 0 || i === 3 ? 'nwse-resize' : 'nesw-resize') +
+              (handle
+                ? handle < 7
+                  ? 'ew-resize'
+                  : 'ns-resize'
+                : i === 4
+                  ? 'grab'
+                  : i === 0 || i === 3
+                    ? 'nwse-resize'
+                    : 'nesw-resize') +
               '"/>',
           )
           .join(''),
@@ -187,18 +221,23 @@ function transformDrag(d, x, y, shift) {
     if (shift) angle = Math.round((base + angle) / 15) * 15 - base
     geo.transform(current(), d.orig, b, 1, angle, [cx, cy])
   } else {
-    const ax = b.x + (d.handle % 2 === 0 ? b.w : 0),
-      ay = b.y + (d.handle < 2 ? b.h : 0)
-    const vx = d.x - ax,
-      vy = d.y - ay
-    const f = Math.max(
-      0.02,
-      Math.min(100, ((x - ax) * vx + (y - ay) * vy) / Math.max(1, vx * vx + vy * vy)),
-    )
-    geo.transform(current(), d.orig, b, f, 0, [ax + (cx - ax) * f, ay + (cy - ay) * f])
+    const proportional = d.handle < 4 && lockRatio !== shift
+    const next = geo.resizedBox(b, d.handle, x - d.x, y - d.y, proportional)
+    if (proportional)
+      geo.transform(current(), d.orig, b, next.w / (b.w || 1), 0, [
+        next.x + next.w / 2,
+        next.y + next.h / 2,
+      ])
+    else {
+      geo.stretch(current(), d.orig, b, next)
+      current()
+        .filter((o) => o.kind === 'text')
+        .forEach((o) => reflowText(o))
+    }
   }
 }
 function cancelDrag() {
+  $('#textDraft')?.remove()
   const d = drag
   drag = null
   if (d.mode === 'marquee') sel = d.prior
@@ -225,6 +264,9 @@ const styleFields = [
   'color',
   'bold',
   'italic',
+  'underline',
+  'family',
+  'leading',
   'opacity',
   'weight',
   'hue',
@@ -254,6 +296,7 @@ function applyStyle() {
           v.w *= ratio
           v.h *= ratio
           v.fs = p.fs
+          reflowText(v)
         }
       }
     }
@@ -330,9 +373,10 @@ Object.assign(acts, {
       delete one().from
       delete one().to
     }),
+  proportional: () => setScaleMode(true),
+  freeSize: () => setScaleMode(false),
   ratio: () => {
-    lockRatio = !lockRatio
-    inspector()
+    setScaleMode(!lockRatio)
   },
 })
 const alignmentButtons = [
@@ -364,6 +408,7 @@ function quickArrange() {
   )
 }
 stage.oncontextmenu = (e) => {
+  if (typeSession) return
   e.preventDefault()
   if (drag || e.ctrlKey) return
   const k = e.target.closest('[data-id]')?.dataset.id
@@ -450,7 +495,6 @@ function inspector() {
     '"></label>'
   const buttons = (arr, cls = '') =>
     '<div class="tools ' + cls + '">' + arr.map((a) => btn(...a)).join('') + '</div>'
-  const locked = n > 1 || o.kind === 'text'
   let html =
     '<div class="selectionNote">' +
     (n === 1
@@ -465,15 +509,10 @@ function inspector() {
     field('rot', n === 1 ? 'Rotation °' : 'Rotate by °', n === 1 ? o.rot : 0, -3600, 3600) +
     field('opacity', 'Opacity %', o.opacity * 100, 0, 100) +
     '</div>' +
-    (!locked
-      ? btn(
-          'ratio',
-          lockRatio ? 'link' : 'unlink',
-          'Lock proportions',
-          'Keep aspect ratio',
-          lockRatio ? 'active' : 'border',
-        )
-      : '') +
+    '<h3>Resize</h3><div class="scaleModes" role="group" aria-label="Resize mode">' +
+    btn('proportional', 'link', 'Proportional', 'Keep aspect ratio', lockRatio ? 'active' : '') +
+    btn('freeSize', 'unlink', 'Free', 'Resize width and height independently', lockRatio ? '' : 'active') +
+    '</div><p class="scaleHint">Drag a side to resize one dimension. Shift reverses the corner setting.</p>' +
     '<h3>Align to</h3><select id="relative" aria-label="Align to"><option value="selection" ' +
     (count === 1 ? 'disabled' : '') +
     '>Selection</option><option value="page">Canvas</option></select>' +
@@ -578,8 +617,12 @@ function inspector() {
       } else if (k === 'opacity') items.forEach((a) => (a.opacity = v / 100))
       else if (k === 'rot' && n === 1) o.rot = v
       else if (k === 'rot' || k === 'w' || k === 'h') {
-        if (n === 1 && ((!locked && !lockRatio) || !b[k])) o[k] = v
-        else {
+        if (k !== 'rot' && (!lockRatio || !b[k])) {
+          const value = Math.max(n === 1 && isLine(o) ? 0 : 1, v)
+          if (n === 1) o[k] = value
+          else geo.stretch(items, clone(items), b, { ...b, [k]: value })
+          items.filter((a) => a.kind === 'text').forEach((a) => reflowText(a))
+        } else {
           const ratio = k === 'rot' ? 1 : Math.max(0.001, v / (b[k] || 1))
           geo.transform(items, clone(items), b, ratio, k === 'rot' ? v : 0, [
             b.x + (b.w * ratio) / 2,

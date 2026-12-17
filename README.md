@@ -9,7 +9,7 @@
 Start with a blank canvas, open one of nine templates or describe a layout to a connected assistant.
 Bend a membrane around a cell, turn a protein selection into a reusable icon and export the figure with its artwork credits.
 
-![Version](https://img.shields.io/badge/version-2.3.0-6947dc)
+![Version](https://img.shields.io/badge/version-2.4.0-6947dc)
 ![Platforms](https://img.shields.io/badge/desktop-macOS%20%C2%B7%20Windows%20%C2%B7%20Linux-lightgrey)
 ![Library](https://img.shields.io/badge/library-5%2C789%20icons-008784)
 ![Node](https://img.shields.io/badge/Node.js-22.13%2B-438746)
@@ -60,6 +60,26 @@ Open **My icons → Import protein**. Try the PDB code [1UBQ](https://www.rcsb.o
 The preview traces Cα positions from the first model, with a limit of 6,500 residues in the selected chains. Gaps longer than 5 Å break the trace. Colors separate chains or segments and shading conveys depth. These are schematic projections. Check the original structure for atomic contacts, ligands and secondary structure. Code lookup requires network access and a four-character entry available in legacy PDB format.
 
 ## Editing
+
+### Resize freely or keep the aspect ratio
+
+Choose **Arrange → Resize → Free** to change width and height independently. **Proportional** keeps the ratio when dragging a corner or typing a dimension. The same setting works on a single object, a group or a selection. Cellfolio remembers your choice. Hold Shift to reverse the corner behavior for one drag, or use a side handle to change only one dimension.
+
+<p align="center"><img src="docs/images/resize.png" width="960" alt="The Arrange panel with Free selected and side and corner handles around a T cell"></p>
+
+### Edit text directly on the figure
+
+Press **T**, then click or drag to draw a text box. Double-click an existing label to edit it in place. Select characters to apply bold, italics, underline, subscript or superscript. In the example below, only the plus sign in CD8⁺ is raised. Font, size, color, alignment and line spacing apply to the whole box.
+
+<p align="center"><img src="docs/images/text.png" width="960" alt="In-place editing of CD8 positive CAR-T cell with the plus sign selected and superscript enabled"></p>
+
+Press **Enter** for a new line. Click outside the box or press **Ctrl/⌘ + Enter** to finish. **Escape** cancels the edit. Drag a side handle to wrap text at a different width without changing the font size. An edit counts as one undo step.
+
+### Find an illustration
+
+Each built-in icon has one of 20 subject categories. **Cells** brings 421 entries together across collections, including immune cells and cell lines. **Cell structures** and **Membranes** contain components. **Proteins** includes receptors, transporters, antibodies and structure drawings. Search still recognizes original source categories. Pin any subject to keep it above the results.
+
+### More controls
 
 | To do this | In the editor |
 | --- | --- |

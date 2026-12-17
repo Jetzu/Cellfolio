@@ -91,43 +91,106 @@ function traceDrawing(trace) {
     '</g>'
   )
 }
+// Runs cover UTF-16 offsets, matching DOM selection offsets. Store only numeric
+// emphasis flags, never HTML or the clipboard's markup.
+function baseFlags(o) {
+  return (o.bold ? 1 : 0) | (o.italic ? 2 : 0) | (o.underline ? 4 : 0)
+}
+function textPieces(o) {
+  return o.runs?.length ? o.runs : [[0, o.text.length, baseFlags(o)]]
+}
+function drawTextBox(o) {
+  const align = o.align || 'middle',
+    x = align === 'start' ? 0 : align === 'end' ? o.w : o.w / 2
+  const lines = [[]],
+    soft = new Set(o.wraps || [])
+  for (const [a, b, style] of textPieces(o)) {
+    let chunk = ''
+    const flush = () => {
+      if (chunk) lines.at(-1).push([chunk, style])
+      chunk = ''
+    }
+    for (let i = a; i < b; i++) {
+      if (o.text[i] === '\n') {
+        flush()
+        lines.push([])
+        continue
+      }
+      if (soft.has(i)) {
+        flush()
+        lines.push([])
+      }
+      chunk += o.text[i]
+    }
+    flush()
+  }
+  const pitch = o.fs * (o.leading || 1.25)
+  const y = (o.h - (lines.length - 1) * pitch) / 2 + o.fs * 0.345
+  const family = esc(o.family || 'Arial')
+  return lines
+    .map((row, i) => {
+      const content = row
+        .map(([t, f]) => {
+          const shift = f & 8 ? 'super' : f & 16 ? 'sub' : 'baseline'
+          return (
+            '<tspan font-weight="' +
+            (f & 1 ? 700 : 400) +
+            '" font-style="' +
+            (f & 2 ? 'italic' : 'normal') +
+            '"' +
+            (f & 4 ? ' text-decoration="underline"' : '') +
+            (f & 24 ? ' baseline-shift="' + shift + '" font-size="' + o.fs * 0.7 + '"' : '') +
+            '>' +
+            esc(t) +
+            '</tspan>'
+          )
+        })
+        .join('')
+      return (
+        '<text xml:space="preserve" x="' +
+        x +
+        '" y="' +
+        (y + i * pitch) +
+        '" text-anchor="' +
+        align +
+        '" fill="' +
+        o.color +
+        '" font-family="' +
+        family +
+        ',sans-serif" font-size="' +
+        o.fs +
+        '">' +
+        content +
+        '</text>'
+      )
+    })
+    .join('')
+}
 function svgThing(o, edit) {
   if (o.hidden) return ''
   const { w, h, color: c, weight: sw = 3 } = o
   let b = ''
-  if (o.kind === 'icon' || o.kind === 'image')
+  if (o.kind === 'icon' || o.kind === 'image') {
+    // Stretch the whole SVG viewport, including artwork with its own viewBox ratio.
+    const intrinsic = o.key && typeof byId !== 'undefined' ? byId[o.key] : null
+    const iw = intrinsic?.w || w,
+      ih = intrinsic?.h || h
     b =
       '<image preserveAspectRatio="none" ' +
       (o.hue ? 'style="filter:hue-rotate(' + o.hue + 'deg)" ' : '') +
       'width="' +
-      w +
+      iw +
       '" height="' +
-      h +
+      ih +
       '" href="' +
       esc(o.src || art[o.key] || '') +
       '"/>'
+    if (intrinsic && iw && ih) b = group('scale(' + w / iw + ' ' + h / ih + ')', b)
+  }
   if (o.trace) b = group('scale(' + w / 256 + ' ' + h / 256 + ')', traceDrawing(o.trace))
   if (o.flip && (o.key || o.src)) b = group('translate(' + w + ' 0) scale(-1 1)', b)
   if (o.flipY && (o.key || o.src)) b = group('translate(0 ' + h + ') scale(1 -1)', b)
-  if (o.kind === 'text')
-    b =
-      '<text x="' +
-      (o.align === 'start' ? 0 : o.align === 'end' ? w : w / 2) +
-      '" y="' +
-      (h / 2 + o.fs * 0.345) +
-      '" text-anchor="' +
-      (o.align || 'middle') +
-      '" fill="' +
-      c +
-      '" font-style="' +
-      (o.italic ? 'italic' : 'normal') +
-      '" font-family="Arial,sans-serif" font-weight="' +
-      (o.bold ? 700 : 400) +
-      '" font-size="' +
-      o.fs +
-      '">' +
-      esc(o.text) +
-      '</text>'
+  if (o.kind === 'text') b = drawTextBox(o)
   const appearance =
     ' fill="' +
     (o.noFill ? 'none' : c) +
