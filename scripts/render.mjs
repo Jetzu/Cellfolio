@@ -28,13 +28,15 @@ const renderer = vm.runInNewContext(
     read('public/data.js'),
     read('public/art.js'),
     read('public/render.js'),
-    '({art,exportSvg,credits})',
+    '({art,exportSvg,credits,framedArtwork})',
   ].join('\n'),
   { byId },
 )
 for (const { key } of doc.things) {
   if (key && !renderer.art[key])
-    renderer.art[key] = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(sourceSvg(byId[key]))
+    renderer.art[key] =
+      'data:image/svg+xml;charset=utf-8,' +
+      encodeURIComponent(renderer.framedArtwork(sourceSvg(byId[key]), byId[key].frame))
 }
 const outputs = [
   [prefix + '.svg', renderer.exportSvg(doc)],

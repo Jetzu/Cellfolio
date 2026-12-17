@@ -1,6 +1,6 @@
 // Import additional CC0 and CC BY artwork without renumbering existing projects.
 // Arguments: extracted healthicons npm public/icons and Bioicons static/icons.
-import { readFileSync as read, writeFileSync as write, existsSync } from 'node:fs'
+import { readFileSync as read, writeFileSync as write, existsSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { gzipSync } from 'node:zlib'
 import { createHash } from 'node:crypto'
@@ -23,6 +23,16 @@ function flush() {
   size = 0
 }
 function add(entry, raw) {
+  // Some Illustrator exports declare fixed Adobe XML namespace aliases in
+  // a DTD. Drop the whole header, then expand only known namespace literals.
+  if (raw.includes('<!ENTITY ns_extend') && raw.includes('<svg ')) {
+    raw = raw
+      .slice(raw.indexOf('<svg '))
+      .replace(
+        /xmlns:(\w+)="&ns_(extend|ai|graphs|vars|imrep|sfw|custom|adobe_xpath);"/g,
+        'xmlns:$1="urn:adobe:$2"',
+      )
+  }
   if (
     seen.has(entry.path) ||
     raw.length > 4500000 ||
@@ -72,7 +82,7 @@ function add(entry, raw) {
   } catch {}
 }
 const first = bio.length
-for (const o of JSON.parse(read(join(health, 'meta-data.json')))) {
+for (const o of health === '-' ? [] : JSON.parse(read(join(health, 'meta-data.json')))) {
   if (o.category === 'typography') continue
   const path = 'svg/outline/' + o.path + '.svg'
   if (!existsSync(join(health, path))) continue
@@ -92,12 +102,21 @@ for (const o of JSON.parse(read(join(health, 'meta-data.json')))) {
 flush()
 const before = bio.length
 console.log('Health Icons', before - first)
-Object.assign(authors, JSON.parse(read(join(source, 'authors.json'))))
-for (const { license, category, author, name } of JSON.parse(read(join(source, 'icons.json')))) {
-  if (!['cc-0', 'cc-by-3.0', 'cc-by-4.0'].includes(license)) continue
-  const path = [license, category, author, name + '.svg'].join('/')
-  if (seen.has(path) || !existsSync(join(source, path))) continue
-  add({ license, category, author, name, path }, read(join(source, path), 'utf8'))
+if (existsSync(join(source, 'authors.json')))
+  Object.assign(authors, JSON.parse(read(join(source, 'authors.json'))))
+const aliases = new Map(
+  Object.keys(authors).map((name) => [name.toLowerCase().replace(/[-_ ]/g, ''), name]),
+)
+// Walk the actual filenames. Several source paths differ from the index in
+// punctuation, Unicode normalization and the spelling of contributor names.
+for (const filename of readdirSync(source, { recursive: true }).sort()) {
+  const path = filename.replaceAll('\\', '/')
+  const [license, category, folder, file] = path.split('/')
+  if (!['cc-0', 'cc-by-3.0', 'cc-by-4.0'].includes(license) || !file?.endsWith('.svg') || seen.has(path))
+    continue
+  const author = aliases.get(folder.toLowerCase().replace(/[-_ ]/g, '')) || folder
+  const name = file.slice(0, -4).replace(/\.drawio$/, '')
+  add({ license, category, author, name, path }, read(join(source, filename), 'utf8'))
 }
 flush()
 console.log('Bioicons', bio.length - before)

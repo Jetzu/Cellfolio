@@ -7,11 +7,11 @@
 **Draw scientific figures from cells, proteins and pathways. Keep every label, connector and illustration editable.**
 
 Start with a blank canvas, open one of nine templates or describe a layout to a connected assistant.
-Bend a membrane around a cell, turn a protein selection into a reusable icon and export the figure with its artwork credits.
+Draw a membrane around a vesicle, trace an image into a reusable vector icon or import a protein from a molecular viewer. Export the finished figure with its artwork credits.
 
-![Version](https://img.shields.io/badge/version-2.4.0-6947dc)
+![Version](https://img.shields.io/badge/version-2.5.0-6947dc)
 ![Platforms](https://img.shields.io/badge/desktop-macOS%20%C2%B7%20Windows%20%C2%B7%20Linux-lightgrey)
-![Library](https://img.shields.io/badge/library-5%2C789%20icons-008784)
+![Library](https://img.shields.io/badge/library-6%2C109%20icons-008784)
 ![Node](https://img.shields.io/badge/Node.js-22.13%2B-438746)
 [![MCP](https://img.shields.io/badge/MCP-6%20tools-5144aa)](#connect-an-assistant)
 
@@ -43,11 +43,23 @@ The home screen shows the current canvas, earlier drafts and saved copies, inclu
 
 <p align="center"><img src="docs/images/gallery.png" width="960" alt="Project gallery with eight example previews and the per-figure actions menu open"></p>
 
-### Shape a lipid bilayer or DNA helix
+### Turn an image into a vector icon
 
-Choose a brush in **Shapes** and drag across the canvas. Move the two gold handles independently to make a shallow arc or an S-curve. Cellfolio spaces the repeats along the curve. Use **Arrange** to adjust spacing or straighten the brush. The drawing remains editable when you reopen the project.
+Choose **My icons → Image to icon**, or select an uploaded image and choose **Restyle**. The five previews use your image. Choose **Scientific** for a shaded illustration with an outer contour, **Flat color** for simplified fills, **Line art** for outlines or **Silhouette** for a single shape. **Original** keeps the pixels.
 
-<p align="center"><img src="docs/images/brush.png" width="960" alt="A curved lipid bilayer with two gold handles and a spacing control in Arrange"></p>
+<p align="center"><img src="docs/images/restyle.png" width="960" alt="Five style previews of a T cell with a large vector preview, editable swatches and controls for detail and outline"></p>
+
+Start with **Remove edge background** for a plain backdrop. Adjust tolerance until the edges are clean. Choose a palette or sample colors from the image, then click any swatch to change it. Toggle **Original** and **Styled** to check small features before saving. Tracing runs locally and can merge or omit fine details. Check scientific features against the source.
+
+**Save icon** adds the result to **My icons**. Open the **…** menu there to download PNG, download SVG for a traced icon, or **Restyle as new icon** from the original image. The source stays in your local library. A figure contains the placed result.
+
+### Draw a membrane along a path
+
+Press **B** or open **Brushes**. Choose a line, arc, ring or freehand path and drag on the canvas. Start with one of 12 patterns or select a built-in icon and click **Brush**. The [example vesicle](examples/vesicle.cellfolio) opens as an editable figure.
+
+<p align="center"><img src="docs/images/brush.png" width="960" alt="Vesicle with a lipid bilayer ring, draggable anchors and controls for pattern, size, spacing and angle"></p>
+
+Drag a blue point to reshape the path. Click a white dot to add a point or Option-click a blue point to remove it. Switch the pattern, change size, spacing and angle, or flip the repeats to the other side. **Separate into icons** makes each copy independently editable. Older two-handle membrane and helix drawings remain editable under **Shapes**.
 
 ### Turn a structure into a protein icon
 
@@ -77,7 +89,7 @@ Press **Enter** for a new line. Click outside the box or press **Ctrl/⌘ + Ente
 
 ### Find an illustration
 
-Each built-in icon has one of 20 subject categories. **Cells** brings 421 entries together across collections, including immune cells and cell lines. **Cell structures** and **Membranes** contain components. **Proteins** includes receptors, transporters, antibodies and structure drawings. Search still recognizes original source categories. Pin any subject to keep it above the results.
+Each built-in icon has one of 20 subject categories. **Cells** brings 479 entries together across collections. Choose **Simple cells** within that category to see 44 flat illustrations, including helper and cytotoxic T cells, dendritic cells, microglia and epithelial cells. **Cell structures** and **Membranes** contain components. **Proteins** includes receptors, transporters, antibodies and structure drawings. Search still recognizes original source categories. Pin any subject to keep it above the results.
 
 ### More controls
 
@@ -88,7 +100,9 @@ Each built-in icon has one of 20 subject categories. **Cells** brings 421 entrie
 | Copy, rotate or group | Option-drag or Alt-drag to duplicate. Drag the round rotation handle with Shift for 15° steps. Press Command-G or Ctrl-G to group or ungroup. |
 | Connect a pathway | Select two objects and choose **Connect with arrow**. The endpoints follow the objects. Choose an open tip, double arrow or inhibition bar. |
 | Find artwork | Search **Icons** by name, synonym or PDB ID. Pin the categories you use most. The initial shortcut list is empty. |
-| Reuse an image | Choose **My icons → Image to icon** or select an uploaded image and choose **Make icon**. Remove an edge-connected background, trim transparent margins or apply a single color. The saved cutout is a PNG. |
+| Crop an icon or image | Choose **Crop**. Use a rectangle, ellipse, rounded frame, hexagon, diamond or custom polygon. Drag the handles or use a square or half-frame preset. **Reset crop** restores the full image. |
+| Change the viewing angle | Enter a rotation in **Arrange**. Use **Slant** for a horizontal shear of up to 55° in either direction, or flip either axis. |
+| Reuse an image | Open **My icons → Image to icon**. Compare the styles, adjust the palette, then save an icon or place it directly on your canvas. |
 | Compare layouts | **Build** previews two to eight steps as a pathway, comparison, grid or cycle. Change an icon by clicking its thumbnail. |
 | Prepare a figure | Hide or lock objects in **Layers**. Export SVG or PNG, print to PDF or save an editable `.cellfolio` project. Hidden objects are omitted from exports. |
 
@@ -135,19 +149,19 @@ Other stdio clients, including Claude Desktop, can launch `node` with the absolu
 
 ## Artwork and credits
 
-The 5,789 built-in illustrations come from five collections. Cellfolio includes no BioRender artwork. The [catalog](public/data.js) records source information for imported artwork. The [original drawings](public/art.js) are generated in the editor.
+The 6,109 built-in illustrations come from five collections. Cellfolio includes no BioRender artwork. The [catalog](public/data.js) records source information for imported artwork. The [original drawings](public/art.js) are generated in the editor.
 
 | Collection | Icons | Origin |
 | --- | ---: | --- |
 | [Reactome](https://reactome.org/icon-lib) | 2,569 | [Individual illustrations](https://github.com/reactome/reactome_illustrations/tree/main/icons) by the credited artists, CSHL, OICR and EBI. [CC BY 4.0](https://reactome.org/license). |
-| [Bioicons](https://bioicons.com/) | 2,252 | [Source SVGs](https://github.com/duerrsimon/bioicons/tree/main/static/icons) under the license of each contribution, including CC0, CC BY 3.0 and CC BY 4.0. |
+| [Bioicons](https://bioicons.com/) | 2,520 | [Source SVGs](https://github.com/duerrsimon/bioicons/tree/main/static/icons) under the license of each contribution, including CC0, CC BY 3.0 and CC BY 4.0. |
 | [Health Icons](https://healthicons.org/) | 727 | Recolored [CC0](https://creativecommons.org/publicdomain/zero/1.0/) illustrations. |
 | [Protein Data Bank](https://www.rcsb.org/) | 169 | Cellfolio vector projections of selected chains or complexes from [these PDB entries](desktop/accessions.txt). |
-| Cellfolio | 72 | Original cells, organelles and other scientific drawings. |
+| Cellfolio | 124 | Original scientific drawings, including 44 simple cell designs and eight brush motifs. |
 
 **File → Artwork credits** gives you a list for the current figure. SVG exports include credits in the description. Keep the credits with PNG and PDF exports, identify your modifications and check the license for each illustration before publication. Cite the source structure when using a PDB-derived icon. Imported PNGs and some source SVGs contain raster artwork.
 
-The bundled [Inter font](public/inter-license.txt) and [Lucide interface icons](public/lucide-license.txt) have separate licenses. Artwork licenses apply to their respective assets. Cellfolio is an independent project. The named databases, tools and services belong to their respective owners.
+Image tracing uses [ImageTracerJS](https://github.com/jankovicsandras/imagetracerjs) 1.2.6 under the [Unlicense](public/imagetracer.js). The bundled [Inter font](public/inter-license.txt) and [Lucide interface icons](public/lucide-license.txt) have separate licenses. Artwork licenses apply to their respective assets. Cellfolio is an independent project. The named databases, tools and services belong to their respective owners.
 
 ## Storage and privacy
 

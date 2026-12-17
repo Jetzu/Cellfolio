@@ -303,7 +303,10 @@ function createEngine(library) {
     const ids = new Set()
     const things = d.things.map((o) => {
       requireValue(
-        o && ['icon', 'image', 'text', 'ellipse', 'rect', 'line', 'leader', 'arrow'].includes(o.kind),
+        o &&
+          ['strand', 'icon', 'image', 'text', 'ellipse', 'rect', 'line', 'leader', 'arrow'].includes(
+            o.kind,
+          ),
         'Unsupported object',
       )
       const a = object(o.kind, o.x, o.y, o.w, o.h, {})
@@ -342,7 +345,52 @@ function createEngine(library) {
       if (number(o.hue, 0, 360)) a.hue = o.hue
       for (const field of ['rx', 'ry', 'bold', 'locked', 'hidden', 'dashed', 'italic', 'flip'])
         if (o[field] === true) a[field] = true
-      if (o.kind === 'icon') {
+      const pointsOK = (points, min, max) =>
+        Array.isArray(points) &&
+        points.length >= min &&
+        points.length <= max &&
+        points.every((p) => Array.isArray(p) && p.length === 2 && p.every((v) => number(v, 0, 1)))
+      if (['icon', 'image'].includes(o.kind)) {
+        if (number(o.skew, -55, 55)) a.skew = o.skew
+        if (o.crop) {
+          const { x, y, w, h, shape, points } = o.crop
+          requireValue(
+            ['rect', 'oval', 'round', 'hex', 'diamond', 'polygon'].includes(shape) &&
+              number(x, 0, 1) &&
+              number(y, 0, 1) &&
+              number(w, 0.00001, 1) &&
+              number(h, 0.00001, 1) &&
+              x + w <= 1.00001 &&
+              y + h <= 1.00001,
+            'Invalid crop',
+          )
+          a.crop = { x, y, w, h, shape }
+          if (shape === 'polygon') {
+            requireValue(pointsOK(points, 3, 48), 'Invalid crop polygon')
+            a.crop.points = points
+          }
+        }
+      }
+      if (o.kind === 'strand') {
+        const { points, unit, spacing, offset, closed, follow, smooth } = o
+        requireValue(
+          pointsOK(points, closed ? 3 : 2, 64) &&
+            number(unit, 1, 1000) &&
+            number(spacing, 0.4, 4) &&
+            number(offset, -360, 360),
+          'Invalid brush',
+        )
+        Object.assign(a, {
+          points,
+          unit,
+          spacing,
+          offset,
+          closed: !!closed,
+          follow: follow !== false,
+          smooth: smooth !== false,
+        })
+      }
+      if (o.kind === 'icon' || o.kind === 'strand') {
         requireValue(index.has(o.key), 'Missing library icon')
         a.key = o.key
       } else if (o.kind === 'image') {
@@ -352,6 +400,39 @@ function createEngine(library) {
         )
         a.src = o.src
         if (typeof o.pdbCode === 'string' && /^[0-9][A-Z0-9]{3}$/.test(o.pdbCode)) a.pdbCode = o.pdbCode
+        if (o.vector) {
+          const { w, h, ink, layers, outline } = o.vector
+          requireValue(
+            number(w, 1, 4096) &&
+              number(h, 1, 4096) &&
+              color(ink) &&
+              number(outline, 0, 10) &&
+              Array.isArray(layers) &&
+              layers.length > 0 &&
+              layers.length <= 16 &&
+              layers.every(
+                (row) =>
+                  Array.isArray(row) &&
+                  row.length === 2 &&
+                  (row[0] === 'none' || color(row[0])) &&
+                  typeof row[1] === 'string' &&
+                  row[1].length < 1500000 &&
+                  /^[MLQZ0-9. ,+-]+$/i.test(row[1]),
+              ),
+            'Invalid icon vector',
+          )
+          a.vector = { w, h, ink, layers, outline }
+          const boundary = o.vector.boundary
+          if (boundary) {
+            requireValue(
+              typeof boundary === 'string' &&
+                boundary.length < 1500000 &&
+                /^[MLQZ0-9. ,+-]+$/i.test(boundary),
+              'Invalid icon contour',
+            )
+            a.vector.boundary = boundary
+          }
+        }
         if (o.trace) {
           const { width, segments } = o.trace
           requireValue(

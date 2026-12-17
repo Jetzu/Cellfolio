@@ -72,6 +72,15 @@ module.exports = async function audit(win) {
     width.value=340
     width.dispatchEvent(new Event('change',{bubbles:true}))
     if(one().w!==340||one().h!==height)throw Error('Free resize failed')
+    await imageIcon(art.tc,'T cell')
+    if(!document.querySelector('#stylePreview svg path')||document.querySelectorAll('[data-look]').length!==5)throw Error('Style preview failed')
+    document.querySelector('[data-look=outline]').click()
+    if(document.querySelector('#stylePreview path')?.getAttribute('fill')!=='none')throw Error('Line art failed')
+    dialog.close()
+    const brush=makeStrand([[50,50],[150,125],[250,50]],brushDefaults)
+    const drawing=engine.validate({...doc,things:[brush]})
+    if(!exportSvg(drawing).includes('<use href="#stamp'))throw Error('Brush export failed')
+    if(patterns.some(([key])=>!byId[key])||assets.filter(o=>o.simple).length<44)throw Error('Missing artwork')
     return {ai,icons:assets.length,saved:read.doc.name,objects:read.doc.things.length,decoded:samples,origin:location.href}
   })()`)
   console.log('Cellfolio desktop test', JSON.stringify(summary))

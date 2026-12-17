@@ -52,6 +52,8 @@ function setScaleMode(keep) {
   paint()
 }
 function handles() {
+  if (strokeGesture?.preview) return brushHandles(strokeGesture.preview)
+  if (panel === 'brushes' && activeBrush()) return brushHandles(one())
   const list = current()
   const b = list.length === 1 ? list[0] : list.length ? geo.box(list) : null
   const purple = '#714aea',
@@ -419,6 +421,11 @@ stage.oncontextmenu = (e) => {
         ...(sel.length === 2 && !current().some(isLine)
           ? [['connect', 'move-up-right', 'Connect with arrow']]
           : []),
+        ...(sel.length === 1 && ['image', 'icon'].includes(one().kind) ? [['crop', 'crop', 'Crop…']] : []),
+        ...(sel.length === 1 && one().kind === 'icon'
+          ? [['repeatIcon', 'paintbrush', 'Use as brush']]
+          : []),
+        ...(sel.length === 1 && one().kind === 'strand' ? [['editBrush', 'paintbrush', 'Edit brush']] : []),
         ['same', 'scan', 'Select same ' + (one().key ? 'icon' : 'type')],
         ['copy', 'copy', 'Copy'],
         ['cut', 'scissors', 'Cut'],
@@ -568,11 +575,17 @@ function inspector() {
         ['textMiddle', 'align-center', '', 'Center'],
         ['textEnd', 'align-right', '', 'Right'],
       ])
-  if (n === 1 && (o.key || o.src))
-    html += buttons([
-      ['flip', 'flip-horizontal-2', 'Flip X'],
-      ['flipY', 'flip-vertical-2', 'Flip Y'],
-    ])
+  if (n === 1 && o.kind === 'strand')
+    html += btn('editBrush', 'paintbrush', 'Edit brush', '', 'border wide')
+  if (n === 1 && ['icon', 'image'].includes(o.kind))
+    html +=
+      '<div class="metrics">' +
+      field('skew', 'Slant °', o.skew || 0, -55, 55) +
+      '</div>' +
+      buttons([
+        ['flip', 'flip-horizontal-2', 'Flip X'],
+        ['flipY', 'flip-vertical-2', 'Flip Y'],
+      ])
   html +=
     '<h3>Layer order</h3>' +
     buttons([

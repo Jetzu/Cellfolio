@@ -395,6 +395,7 @@ function advancedOptions(o) {
     const same = o.group && current().every((x) => x.group === o.group)
     return btn('group', same ? 'ungroup' : 'group', '', same ? 'Ungroup' : 'Group') + sep
   }
+  if (o.kind === 'strand') return ''
   if (o.key || o.src)
     return btn(
       'flip',

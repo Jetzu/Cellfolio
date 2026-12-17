@@ -92,6 +92,7 @@ function createGeometry() {
       o.y = center[1] + y * ratio - o.h / 2
       o.rot = (p.rot + angle) % 360
       if (p.fs) o.fs = p.fs * ratio
+      if (p.unit) o.unit = Math.max(1, Math.min(1000, p.unit * ratio))
       if (p.weight) o.weight = Math.max(0.1, Math.min(100, p.weight * ratio))
     }
   }

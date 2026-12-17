@@ -21,10 +21,11 @@ async function personalStore(action, entry) {
 }
 function placePersonal(o, x = doc.w / 2, y = doc.h / 2) {
   const f = (Math.min(doc.w, doc.h) * 0.28) / Math.max(o.w, o.h)
-  const { src, trace, pdbCode, name: iconName } = o
+  const { src, trace, vector, pdbCode, name: iconName } = o
   inserted(
     item('image', x - (o.w * f) / 2, y - (o.h * f) / 2, o.w * f, o.h * f, {
       src,
+      vector,
       trace,
       pdbCode,
       iconName,
@@ -76,6 +77,24 @@ async function personalPanel(el) {
               panelUI()
             },
           )
+          if (!entry.trace) {
+            $('#myName').parentElement.insertAdjacentHTML(
+              'afterend',
+              '<button id="restyleCopy" class="border" type="button">Restyle as new icon</button>',
+            )
+            $('#restyleCopy').onclick = () => {
+              dialog.close()
+              imageIcon(entry.originalImage || entry.src, entry.name + ' copy')
+            }
+          }
+          if (entry.vector) {
+            $('#pngCopy').insertAdjacentHTML(
+              'afterend',
+              '<button type="button" class="border" id="svgCopy">SVG</button>',
+            )
+            $('#svgCopy').onclick = () =>
+              download(vectorPreview(entry.vector), 'image/svg+xml', 'svg', entry.name)
+          }
           $('#pngCopy').onclick = () =>
             download(
               Uint8Array.from(atob(entry.src.split(',')[1]), (c) => c.charCodeAt(0)),
@@ -212,53 +231,7 @@ async function imageIcon(src, name) {
   const source = emptyCanvas(w, h),
     ctx = source.getContext('2d', { willReadFrequently: true })
   ctx.drawImage(img, 0, 0, w, h)
-  modal(
-    'Image to icon',
-    '<div class="iconPreview"></div><div class="iconSettings"><label><input id="removeBG" type="checkbox"> Remove edge background</label><label>Tolerance <input type="range" min="0" max="170" value="35" id="tolerance"></label><label><input id="trim" type="checkbox" checked> Trim transparent margins</label><label><input id="tintArt" type="checkbox"> Single color <input type="color" value="#6450c3" id="tintColor"></label></div>' +
-      iconFields,
-    'Save icon',
-  )
-  $('#iconTitle').value = name.slice(0, 90)
-  let out
-  function preview() {
-    const im = ctx.getImageData(0, 0, w, h),
-      pixels = im.data
-    $('#tolerance').disabled = !$('#removeBG').checked
-    if ($('#removeBG').checked) cutBackground(pixels, w, h, +$('#tolerance').value)
-    let x = w,
-      y = h,
-      X = -1,
-      Y = -1
-    const tint = $('#tintArt').checked,
-      hex = $('#tintColor').value
-    const rgb = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16))
-    for (let i = 0; i < w * h; i++)
-      if (pixels[i * 4 + 3] > 5) {
-        const u = i % w,
-          v = Math.floor(i / w)
-        x = Math.min(x, u)
-        y = Math.min(y, v)
-        X = Math.max(X, u)
-        Y = Math.max(Y, v)
-        if (tint) pixels.set(rgb, 4 * i)
-      }
-    const empty = X < 0
-    $('#dialog button.primary').disabled = empty
-    $('.iconError').textContent = empty
-      ? 'No visible pixels. Reduce the tolerance or turn off background removal.'
-      : ''
-    if (!$('#trim').checked || empty) {
-      x = y = 0
-      X = w - 1
-      Y = h - 1
-    }
-    out = emptyCanvas(X - x + 1, Y - y + 1)
-    out.getContext('2d').putImageData(im, -x, -y)
-    $('.iconPreview').replaceChildren(out)
-  }
-  $('.iconSettings').oninput = preview
-  preview()
-  saveIconForm(() => ({ src: out.toDataURL(), w: out.width, h: out.height }))
+  iconStudio(source, name)
 }
 acts.createIcon = () => {
   const file = document.createElement('input')

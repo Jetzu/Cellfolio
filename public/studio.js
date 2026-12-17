@@ -70,7 +70,8 @@ async function loadIcon(k) {
       if (!r.ok) throw Error('Missing artwork')
       const data = await new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).json()
       for (const [key, svg] of Object.entries(data))
-        art[key] = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg)
+        art[key] =
+          'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(framedArtwork(svg, byId[key]?.frame))
     })()
   try {
     await packs[n]
@@ -93,6 +94,7 @@ let doc = template(0),
   mode = 'select',
   query = '',
   cat = '',
+  simpleOnly = false,
   favOnly = false,
   favs = [],
   uploads = [],
@@ -180,6 +182,7 @@ function fit() {
   canvas()
 }
 function paint() {
+  if (panel === 'brushes') brushPanel()
   if (panel === 'arrange') inspector()
   canvas()
   rename()
@@ -208,8 +211,23 @@ function paint() {
           )
         : '') +
       advancedOptions(o) +
+      (sel.length === 1 && ['icon', 'image'].includes(o.kind)
+        ? btn('crop', 'crop', 'Crop', 'Crop or mask artwork', 'toolCaption')
+        : '') +
+      (sel.length === 1 && o.kind === 'icon'
+        ? btn('repeatIcon', 'paintbrush', 'Brush', 'Repeat this icon on a path', 'toolCaption')
+        : '') +
+      (sel.length === 1 && o.kind === 'strand'
+        ? btn('editBrush', 'paintbrush', 'Edit brush', 'Edit points and pattern', 'toolCaption')
+        : '') +
       (sel.length === 1 && o.src && !o.trace
-        ? btn('reuseImage', 'image-plus', 'Make icon', 'Save image to My icons', 'toolCaption')
+        ? btn(
+            'reuseImage',
+            'palette',
+            'Restyle',
+            'Change illustration style and save to My icons',
+            'toolCaption',
+          )
         : '') +
       (sel.length === 1
         ? (o.kind === 'text'
@@ -248,7 +266,7 @@ function selectionName(o) {
         : n + ' selected'
       : o.iconName ||
         (o.key
-          ? nameOf(byId[o.key])
+          ? (o.kind === 'strand' ? 'Brush · ' : '') + nameOf(byId[o.key])
           : o.text ||
             {
               rect: 'Rectangle',
@@ -296,6 +314,7 @@ const tabs = [
   ['assistant', 'sparkles', 'Assistant'],
   ['templates', 'layout-template', 'Templates'],
   ['text', 'type', 'Text'],
+  ['brushes', 'paintbrush', 'Brushes'],
   ['shapes', 'square-dashed', 'Shapes'],
   ['personal', 'image-plus', 'My icons'],
   ['uploads', 'upload', 'Uploads'],
@@ -317,6 +336,7 @@ function toolbar() {
       .map(([m, i, s]) => btn('mode-' + m, i, '', s, mode === m ? 'active' : ''))
       .join('') +
     sep +
+    btn('brushTool', 'paintbrush', '', 'Draw a brush (B)', mode === 'strand' ? 'active' : '') +
     btn('upload', 'image-plus', '', 'Upload image') +
     btn('guides', 'magnet', '', 'Smart guides (hold Ctrl or ⌘ to bypass)', smart ? 'active' : '') +
     btn('grid', 'grid-3x3', '', 'Snap to grid', snap ? 'active' : '') +
@@ -331,6 +351,10 @@ function tool(t) {
   toolbar()
 }
 function panelUI() {
+  if (mode === 'strand' && panel !== 'brushes') {
+    mode = 'select'
+    toolbar()
+  }
   $('aside').hidden = !panel
   $('#nav').innerHTML = tabs
     .map(([key, i, n]) => btn('panel-' + key, i, n, n, panel === key ? 'active' : ''))
@@ -378,7 +402,9 @@ function panelUI() {
         '</select>' +
         btn('pin', 'pin', '', 'Pin category', 'border') +
         btn('favorites', 'heart', '', 'Favorites', 'border ' + (favOnly ? 'active' : '')) +
-        '</div><div class="collections">' +
+        '</div><div class="cellFilter" ' +
+        (cat === 'Cells' ? '' : 'hidden') +
+        '><button type="button" id="allCells">All cells</button><button type="button" id="simpleCells">Simple cells</button></div><div class="collections">' +
         pins
           .map(
             (key) =>
@@ -399,6 +425,14 @@ function panelUI() {
       query = e.target.value
       gallery()
     }
+    $('#allCells').onclick = () => {
+      simpleOnly = false
+      gallery()
+    }
+    $('#simpleCells').onclick = () => {
+      simpleOnly = true
+      gallery()
+    }
     $('#category').onchange = (e) => {
       cat = e.target.value
       gallery()
@@ -415,6 +449,7 @@ function panelUI() {
   } else {
     p.insertAdjacentHTML('beforeend', '<div class="scroll menu" style="margin-top:16px" id="list"></div>')
     const l = $('#list')
+    if (panel === 'brushes') brushPanel()
     if (panel === 'templates') templatesUI(l)
     if (panel === 'projects') projectsUI(l)
     if (panel === 'layers') layerUI(l)
@@ -482,6 +517,9 @@ function panelUI() {
 }
 function gallery() {
   pinControls()
+  $('.cellFilter').hidden = cat !== 'Cells'
+  $('#allCells').classList.toggle('active', !simpleOnly)
+  $('#simpleCells').classList.toggle('active', simpleOnly)
   for (const b of $$('[data-collection]'))
     b.setAttribute('aria-pressed', String(cat === b.dataset.collection))
   let fmt = (s) => s.toLowerCase().replace(/[-_ ]+/g, ' ')
@@ -489,11 +527,14 @@ function gallery() {
     results = ordered.filter(
       (o) =>
         (!cat || o.category === cat) &&
+        (cat !== 'Cells' || !simpleOnly || o.simple) &&
         (!favOnly || favs.includes(o.id)) &&
         words.every((w) =>
           fmt([o.name, o.tags, o.category, o.label, o.author, o.sourceCategory].join(' ')).includes(w),
         ),
     )
+  if (cat === 'Cells' && !simpleOnly)
+    results.sort((a, b) => Number(b.simple || false) - Number(a.simple || false))
   if (cat === 'Proteins' || cat === 'Cells')
     results.sort((a, b) => Number(b.sourceCategory === cat) - Number(a.sourceCategory === cat))
   if (query.trim())
@@ -774,6 +815,7 @@ stage.onpointermove = (e) => {
       p = d.orig[0]
     const proportional = d.handle < 4 && (isLine(p) ? e.shiftKey : lockRatio !== e.shiftKey)
     Object.assign(o, geo.resizedBox(p, d.handle, a, b, proportional))
+    if (p.unit) o.unit = proportional ? Math.max(1, Math.min(1000, (p.unit * o.w) / p.w)) : p.unit
     if (p.fs) {
       o.fs = proportional ? (p.fs * o.w) / p.w : p.fs
       if (!proportional) reflowText(o)
@@ -970,7 +1012,9 @@ function valid(d) {
     d.things.every(
       (o) =>
         o &&
-        ['icon', 'text', 'image', 'ellipse', 'rect', 'line', 'leader', 'arrow'].includes(o.kind) &&
+        ['strand', 'icon', 'text', 'image', 'ellipse', 'rect', 'line', 'leader', 'arrow'].includes(
+          o.kind,
+        ) &&
         [o.x, o.y, o.w, o.h, o.rot, o.opacity].every(num) &&
         o.w >= 0 &&
         o.h >= 0 &&
@@ -1108,6 +1152,7 @@ const acts = {
     panelUI()
   },
   reset: () => {
+    simpleOnly = false
     query = cat = ''
     favOnly = false
     panelUI()
@@ -1149,7 +1194,7 @@ const acts = {
   help: () =>
     modal(
       'Working in Cellfolio',
-      '<p class="sub">Drag right to enclose objects or left to include anything touched. Shift adds to the selection, Option / Alt subtracts. Drag the circular handle to rotate. Right-click a selection to align, distribute or group objects. Drag a side handle to change only width or height. Choose Free or Proportional in Arrange. Double-click text to edit it on the canvas. Enter adds a line, Ctrl or ⌘ + Enter confirms and Escape cancels. Open Arrange to enter dimensions or connect objects.</p><div class="kb"><span>Select / pan</span><b>V / H</b><span>Text / arrow / line</span><b>T / A / L</b><span>Rectangle / ellipse</span><b>R / O</b><span>Duplicate while dragging</span><b>Alt / ⌥</b><span>Constrain movement or angle</span><b>Shift</b><span>Bypass snapping</span><b>Ctrl / ⌘</b><span>Copy / paste style</span><b>⌘ ⌥ C / V</b><span>Multiple selection</span><b>Shift / ⌥ / Ctrl / ⌘ + click</b><span>Group / ungroup</span><b>Ctrl / ⌘ G</b><span>Duplicate</span><b>Ctrl / ⌘ D</b><span>Undo</span><b>Ctrl / ⌘ Z</b><span>Save project</span><b>Ctrl / ⌘ S</b></div><p class="sub">Use Build for automatic layouts. Your canvas autosaves locally. Save a copy to Projects to access it via MCP. Use Layers to lock or hide objects. Uploaded images are rasterized. See File → Artwork credits for license details.</p>',
+      '<p class="sub">Drag right to enclose objects or left to include anything touched. Shift adds to the selection, Option / Alt subtracts. Drag the circular handle to rotate. Right-click a selection to align, distribute or group objects. Drag a side handle to change only width or height. Choose Free or Proportional in Arrange. Double-click text to edit it on the canvas. Enter adds a line, Ctrl or ⌘ + Enter confirms and Escape cancels. Open Arrange to enter dimensions or connect objects.</p><div class="kb"><span>Select / pan</span><b>V / H</b><span>Pattern brush</span><b>B</b><span>Text / arrow / line</span><b>T / A / L</b><span>Rectangle / ellipse</span><b>R / O</b><span>Duplicate while dragging</span><b>Alt / ⌥</b><span>Constrain movement or angle</span><b>Shift</b><span>Bypass snapping</span><b>Ctrl / ⌘</b><span>Copy / paste style</span><b>⌘ ⌥ C / V</b><span>Multiple selection</span><b>Shift / ⌥ / Ctrl / ⌘ + click</b><span>Group / ungroup</span><b>Ctrl / ⌘ G</b><span>Duplicate</span><b>Ctrl / ⌘ D</b><span>Undo</span><b>Ctrl / ⌘ Z</b><span>Save project</span><b>Ctrl / ⌘ S</b></div><p class="sub">Use Build for automatic layouts. Your canvas autosaves locally. Save a copy to Projects to access it via MCP. Use Layers to lock or hide objects. Uploaded images are rasterized. See File → Artwork credits for license details.</p>',
     ),
 }
 document.addEventListener('pointerdown', (e) => {
@@ -1168,6 +1213,15 @@ document.addEventListener('click', (e) => {
   let k = a.slice(a.indexOf('-') + 1)
   switch (a.split('-')[0]) {
     case 'panel':
+      if (k === 'brushes' && panel !== k) {
+        if (activeBrush()) openPanel(k)
+        else startBrush()
+        break
+      }
+      if (mode === 'strand') {
+        mode = 'select'
+        toolbar()
+      }
       panel = panel === k ? '' : k
       panelUI()
       break
@@ -1284,6 +1338,10 @@ document.addEventListener('keydown', (e) => {
     tool('select')
   }
   if (k === 'delete' || k === 'backspace') acts.delete()
+  if (k === 'b') {
+    startBrush()
+    return
+  }
   let m = { v: 'select', h: 'hand', a: 'arrow', l: 'line', r: 'rect', o: 'ellipse', t: 'text' }[k]
   if (m) tool(m)
   if (k.startsWith('arrow') && sel.length) {

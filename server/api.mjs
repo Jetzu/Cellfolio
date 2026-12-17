@@ -17,8 +17,16 @@ const step = schema(
   },
   ['label', 'icon'],
 )
+const normalized = { type: 'number', minimum: 0, maximum: 1 }
+const pointList = (minItems, maxItems) => ({
+  type: 'array',
+  minItems,
+  maxItems,
+  items: { type: 'array', minItems: 2, maxItems: 2, items: normalized },
+  description: 'Pairs of [x, y] fractions within the box, from 0 to 1.',
+})
 const properties = {
-  kind: { type: 'string', enum: ['text', 'rect', 'ellipse', 'icon', 'line', 'leader', 'arrow'] },
+  kind: { type: 'string', enum: ['text', 'rect', 'ellipse', 'icon', 'strand', 'line', 'leader', 'arrow'] },
   x: num,
   y: num,
   w: num,
@@ -35,6 +43,35 @@ const properties = {
   color: str('Hex color, e.g. #285467'),
   weight: num,
   rot: num,
+  skew: {
+    type: 'number',
+    minimum: -55,
+    maximum: 55,
+    description: 'Horizontal slant in degrees for icons and images.',
+  },
+  crop: schema(
+    {
+      shape: { type: 'string', enum: ['rect', 'oval', 'round', 'hex', 'diamond', 'polygon'] },
+      x: normalized,
+      y: normalized,
+      w: normalized,
+      h: normalized,
+      points: pointList(3, 48),
+    },
+    ['shape', 'x', 'y', 'w', 'h'],
+  ),
+  points: pointList(2, 64),
+  unit: { type: 'number', minimum: 1, maximum: 1000, description: 'Size in pixels of each repeated icon.' },
+  offset: {
+    type: 'number',
+    minimum: -360,
+    maximum: 360,
+    description: 'Angle in degrees relative to the brush path.',
+  },
+  spacing: { type: 'number', minimum: 0.4, maximum: 4 },
+  closed: { type: 'boolean' },
+  follow: { type: 'boolean' },
+  smooth: { type: 'boolean' },
   opacity: num,
   hue: num,
   rx: { type: 'boolean' },
@@ -61,7 +98,7 @@ const objects = {
   maxItems: 150,
   items: objectSpec,
   description:
-    'Object coordinates start at the box top left. For lines use rx or ry to reverse each axis. Text uses the box center.',
+    'Object coordinates start at the box top left. For lines use rx or ry to reverse each axis. Text uses the box center. For a repeating brush use kind strand, a library key (e.g. unit_bilayer), points, unit, spacing (1 for touching icons) and offset (normally 0). Closed paths require at least three points.',
 }
 const tool = (name, description, inputSchema, readOnlyHint = true) => ({
   name,
@@ -234,7 +271,7 @@ export function service(engine, store, origin) {
         ...summary(r),
         width: r.doc.w,
         height: r.doc.h,
-        objects: r.doc.things.map(({ src, trace, ...o }) => o),
+        objects: r.doc.things.map(({ src, trace, vector, ...o }) => o),
       }
     }
     const cleanAdd = (arr) => {
@@ -286,7 +323,7 @@ export function service(engine, store, origin) {
     const { method, id, params } = message
     const base = { jsonrpc: '2.0', id: id ?? null }
     if (method?.startsWith('notifications/')) return null
-    const info = { name: 'cellfolio', version: '2.4.0' },
+    const info = { name: 'cellfolio', version: '2.5.0' },
       capabilities = { tools: {} }
     if (method === 'server/discover')
       return { ...base, result: { supportedVersions: ['2026-07-28'], capabilities, serverInfo: info } }

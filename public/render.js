@@ -77,6 +77,39 @@ function brushPath(o, stroke, color) {
     result += path(first, 'none', color, stroke) + path(second, 'none', '#279eaa', stroke)
   return result
 }
+function vectorDrawing(v) {
+  const line = v.boundary ? 0 : v.outline
+  const contour = v.boundary
+    ? '<path d="' +
+      esc(v.boundary) +
+      '" fill="' +
+      esc(v.layers.at(-1)[0]) +
+      '" stroke="' +
+      esc(v.ink) +
+      '" stroke-width="' +
+      v.outline * 2 +
+      '"/>'
+    : ''
+  return (
+    '<g stroke-linecap="round" stroke-linejoin="round" fill-rule="evenodd">' +
+    contour +
+    v.layers
+      .map(
+        ([fill, d]) =>
+          '<path d="' +
+          esc(d) +
+          '" fill="' +
+          esc(fill) +
+          '" stroke="' +
+          esc(line ? v.ink : fill) +
+          '" stroke-width="' +
+          (line || 0.75) +
+          '"/>',
+      )
+      .join('') +
+    '</g>'
+  )
+}
 function traceDrawing(trace) {
   return (
     '<g fill="none" stroke-linecap="round" stroke-width="' +
@@ -166,6 +199,158 @@ function drawTextBox(o) {
     })
     .join('')
 }
+let shapeSerial = 0
+function cropContour(mask, w, h) {
+  const type = mask.shape
+  if (type === 'oval')
+    return '<ellipse cx="' + w / 2 + '" cy="' + h / 2 + '" rx="' + w / 2 + '" ry="' + h / 2 + '"/>'
+  const poly =
+    type === 'polygon'
+      ? mask.points
+      : type === 'hex'
+        ? [
+            [0.25, 0],
+            [0.75, 0],
+            [1, 0.5],
+            [0.75, 1],
+            [0.25, 1],
+            [0, 0.5],
+          ]
+        : type === 'diamond'
+          ? [
+              [0.5, 0],
+              [1, 0.5],
+              [0.5, 1],
+              [0, 0.5],
+            ]
+          : null
+  if (poly) return '<polygon points="' + poly.map(([x, y]) => x * w + ',' + y * h).join(' ') + '"/>'
+  return (
+    '<rect width="' +
+    w +
+    '" height="' +
+    h +
+    '" rx="' +
+    (type === 'round' ? Math.min(w, h) * 0.18 : 0) +
+    '"/>'
+  )
+}
+function cropDrawing(body, o) {
+  const { w, h, crop: m } = o,
+    token = 'crop' + ++shapeSerial
+  return (
+    '<defs><clipPath id="' +
+    token +
+    '">' +
+    cropContour(m, w, h) +
+    '</clipPath></defs><g clip-path="url(#' +
+    token +
+    ')">' +
+    group(
+      'translate(' + (-m.x * w) / m.w + ' ' + (-m.y * h) / m.h + ') scale(' + 1 / m.w + ' ' + 1 / m.h + ')',
+      body,
+    ) +
+    '</g>'
+  )
+}
+// A brush stores only the icon reference and normalized anchors. Arc-length
+// sampling keeps repeats evenly spaced on straight, curved and closed paths.
+function strandGeometry(o) {
+  const points = o.points.map(([x, y]) => [x * o.w, y * o.h]),
+    n = points.length,
+    closed = o.closed
+  const at = (i) => points[closed ? (i + n) % n : Math.min(n - 1, Math.max(0, i))]
+  const samples = [{ x: points[0][0], y: points[0][1], d: 0 }],
+    mids = []
+  let length = 0
+  for (let i = 0; i < (closed ? n : n - 1); i++) {
+    const a = at(i - 1),
+      b = at(i),
+      c = at(i + 1),
+      d = at(i + 2)
+    const steps = o.smooth === false ? 2 : 24
+    for (let j = 1; j <= steps; j++) {
+      const t = j / steps,
+        q = t * t,
+        r = q * t
+      const [x, y] = [0, 1].map((k) =>
+        o.smooth === false
+          ? b[k] + (c[k] - b[k]) * t
+          : 0.5 *
+            (2 * b[k] +
+              (c[k] - a[k]) * t +
+              (2 * a[k] - 5 * b[k] + 4 * c[k] - d[k]) * q +
+              (3 * b[k] - a[k] - 3 * c[k] + d[k]) * r),
+      )
+      const prev = samples.at(-1)
+      length += Math.hypot(x - prev.x, y - prev.y)
+      samples.push({ x, y, d: length })
+      if (j === steps / 2) mids.push([x, y])
+    }
+  }
+  const trace = 'M' + samples.map((p) => p.x.toFixed(2) + ' ' + p.y.toFixed(2)).join('L')
+  const source = byId[o.key],
+    unit = o.unit || 32,
+    ratio = (source.w || 1) / (source.h || 1)
+  const w = unit * Math.min(1, ratio),
+    h = unit * Math.min(1, 1 / ratio)
+  const count = Math.max(closed ? 3 : 1, Math.min(240, Math.round(length / Math.max(1, w * o.spacing))))
+  let index = 1
+  const stamps = []
+  for (let i = 0; i < count + (closed ? 0 : 1); i++) {
+    const distance = (i / count) * length
+    while (index < samples.length - 1 && samples[index].d < distance) index++
+    const prev = samples[index - 1],
+      next = samples[index],
+      f = (distance - prev.d) / (next.d - prev.d || 1)
+    const angle =
+      (o.follow === false ? 0 : (Math.atan2(next.y - prev.y, next.x - prev.x) * 180) / Math.PI) +
+      (o.offset || 0)
+    stamps.push({ x: prev.x + f * (next.x - prev.x), y: prev.y + f * (next.y - prev.y), angle })
+  }
+  return { points, mids, trace, stamps, w, h }
+}
+function drawStrand(o, edit) {
+  const { stamps, w, h, trace } = strandGeometry(o),
+    token = 'stamp' + ++shapeSerial
+  const img =
+    '<image id="' +
+    token +
+    '" x="' +
+    -w / 2 +
+    '" y="' +
+    -h / 2 +
+    '" width="' +
+    w +
+    '" height="' +
+    h +
+    '" preserveAspectRatio="none" href="' +
+    esc(art[o.key] || '') +
+    '"/>'
+  const uses = stamps
+    .map(
+      (p) =>
+        '<use href="#' +
+        token +
+        '" transform="translate(' +
+        p.x +
+        ' ' +
+        p.y +
+        ') rotate(' +
+        p.angle +
+        ')' +
+        (o.flipY ? ' scale(1 -1)' : '') +
+        '"/>',
+    )
+    .join('')
+  return (
+    '<defs>' +
+    img +
+    '</defs>' +
+    (o.hue ? '<g style="filter:hue-rotate(' + o.hue + 'deg)">' + uses + '</g>' : uses) +
+    (edit ? path(trace, 'none', 'transparent', Math.max(14, h)) : '')
+  )
+}
 function svgThing(o, edit) {
   if (o.hidden) return ''
   const { w, h, color: c, weight: sw = 3 } = o
@@ -187,9 +372,14 @@ function svgThing(o, edit) {
       '"/>'
     if (intrinsic && iw && ih) b = group('scale(' + w / iw + ' ' + h / ih + ')', b)
   }
+  if (o.vector) b = group('scale(' + w / o.vector.w + ' ' + h / o.vector.h + ')', vectorDrawing(o.vector))
   if (o.trace) b = group('scale(' + w / 256 + ' ' + h / 256 + ')', traceDrawing(o.trace))
   if (o.flip && (o.key || o.src)) b = group('translate(' + w + ' 0) scale(-1 1)', b)
   if (o.flipY && (o.key || o.src)) b = group('translate(0 ' + h + ') scale(1 -1)', b)
+  if (o.crop) b = cropDrawing(b, o)
+  if (o.kind === 'strand') b = drawStrand(o, edit)
+  if (o.skew)
+    b = group('translate(' + (-Math.tan((o.skew * Math.PI) / 180) * h) / 2 + ' 0) skewX(' + o.skew + ')', b)
   if (o.kind === 'text') b = drawTextBox(o)
   const appearance =
     ' fill="' +
@@ -244,7 +434,7 @@ function svgThing(o, edit) {
   }
   if (o.dashed) b = b.replace('<path ', '<path stroke-dasharray="' + sw * 3 + ' ' + sw * 2 + '" ')
   const hit =
-    edit && !['line', 'leader', 'arrow'].includes(o.kind)
+    edit && !['line', 'leader', 'arrow', 'strand'].includes(o.kind)
       ? '<rect class="hit" width="' + w + '" height="' + h + '"/>'
       : ''
   return (
@@ -269,6 +459,7 @@ function svgThing(o, edit) {
   )
 }
 function svgDoc(d, edit = false, transparent = false) {
+  const gesture = edit && typeof strokeGesture !== 'undefined' ? strokeGesture : null
   return (
     '<svg xmlns="http://www.w3.org/2000/svg" width="' +
     d.w +
@@ -280,7 +471,10 @@ function svgDoc(d, edit = false, transparent = false) {
     d.h +
     '">' +
     (!edit && !transparent ? '<rect width="100%" height="100%" fill="white"/>' : '') +
-    d.things.map((o) => svgThing(o, edit)).join('') +
+    d.things
+      .map((o) => svgThing(gesture?.target === o && gesture.preview ? gesture.preview : o, edit))
+      .join('') +
+    (gesture?.preview && !gesture.target ? svgThing(gesture.preview, true) : '') +
     (edit ? handles() : '') +
     '</svg>'
   )
@@ -296,7 +490,7 @@ function credit(o) {
       o.reactome +
       '), CSHL, OICR and EBI · https://reactome.org/icon-lib · https://github.com/reactome/reactome_illustrations/blob/main/icons/' +
       o.reactome +
-      '.svg · CC BY 4.0 https://creativecommons.org/licenses/by/4.0/ · scaled for the figure, may be rotated, flipped or recolored.'
+      '.svg · CC BY 4.0 https://creativecommons.org/licenses/by/4.0/ · scaled for the figure, may be cropped, repeated, rotated, flipped or recolored.'
     )
   if (o?.health)
     return (
@@ -328,7 +522,7 @@ function credit(o) {
     link +
     ' · via Bioicons https://github.com/duerrsimon/bioicons/blob/main/static/icons/' +
     o.path.split('/').map(encodeURIComponent).join('/') +
-    ' · placed in figure, may be scaled, rotated or adjusted for color or opacity.'
+    ' · placed in figure, may be cropped, repeated, scaled, rotated or adjusted for color or opacity.'
   )
 }
 function credits(figure = doc) {

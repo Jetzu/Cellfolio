@@ -1,0 +1,324 @@
+dialog:has(.iconStudio),
+dialog:has(.cropStudio) {
+  width: min(830px, 96vw);
+  max-height: 92dvh;
+  overflow: auto;
+}
+.iconStudio,
+.cropStudio {
+  display: grid;
+  grid-template-columns: 1.28fr 1fr;
+  gap: 24px;
+  margin-bottom: 12px;
+}
+.styleViews {
+  min-width: 0;
+  align-self: start;
+  position: sticky;
+  top: 0;
+}
+.styleViews .iconPreview {
+  height: clamp(210px, 41vh, 410px);
+  padding: 17px;
+}
+.styleViews .sub {
+  text-align: center;
+}
+.beforeAfter,
+.styleChoice {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+.beforeAfter {
+  justify-content: center;
+  margin-top: 12px;
+}
+.styleChoice button,
+.beforeAfter button,
+.cropChoice button {
+  font-size: 12px;
+  padding: 7px 10px;
+  min-height: 32px;
+}
+.styleChoice button:not(.active),
+.beforeAfter button:not(.active),
+.cropChoice button:not(.active) {
+  border: 1px solid var(--line);
+}
+.styleControls h3,
+.cropControls h3 {
+  margin: 0 0 10px;
+  font-size: 14px;
+}
+.styleControls label,
+.cropControls label {
+  display: flex;
+  align-items: center;
+  font-size: 13px;
+  gap: 7px;
+  min-height: 30px;
+}
+#dialog .styleControls input[type='range'],
+#dialog .cropControls input[type='range'] {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  accent-color: var(--purple);
+}
+#dialog .styleControls select {
+  margin: 0;
+  padding: 6px;
+  max-width: 155px;
+}
+#dialog .styleControls input[type='color'] {
+  height: 27px;
+  width: 28px;
+  padding: 1px;
+  margin: 0;
+  cursor: pointer;
+  background: white;
+  border-radius: 6px;
+}
+#dialog .styleControls input[type='color']::-webkit-color-swatch-wrapper {
+  padding: 1px;
+}
+#dialog .styleControls input[type='color']::-webkit-color-swatch {
+  border: 0;
+  border-radius: 3px;
+}
+#traceOptions,
+.edgeTools {
+  padding-top: 12px;
+  margin-top: 12px;
+  border-top: 1px solid var(--line);
+}
+#traceOptions .row {
+  justify-content: space-between;
+  margin-bottom: 7px;
+}
+#artSwatches {
+  display: flex;
+  gap: 3px;
+  flex-wrap: wrap;
+  margin-bottom: 5px;
+}
+.styleControls output,
+.cropControls output {
+  font-size: 12px;
+  color: #6144b8;
+  font-variant-numeric: tabular-nums;
+}
+.tile span {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 15px;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+}
+.tile img {
+  min-width: 0;
+  min-height: 0;
+}
+
+.cellFilter {
+  display: flex;
+  padding: 3px;
+  gap: 4px;
+  background: #f1f2f8;
+  border-radius: 9px;
+  margin: 10px 0 0;
+}
+.cellFilter button {
+  flex: 1;
+  background: none;
+  min-height: 29px;
+  font-size: 12px;
+  padding: 4px;
+}
+.cellFilter button.active {
+  background: white;
+  box-shadow: 0 1px 3px #35336116;
+  color: #6744d8;
+}
+.cropFrame {
+  display: grid;
+  place-items: center;
+  min-width: 0;
+  background: repeating-conic-gradient(#f1f3f8 0 25%, white 0 50%) 0 0/24px 24px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+#cropCanvas {
+  width: 100%;
+  height: 100%;
+  min-height: 290px;
+  max-height: 48vh;
+  touch-action: none;
+  user-select: none;
+  overflow: visible;
+}
+.cropChoice,
+.cropPreset {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 5px;
+  margin-bottom: 17px;
+}
+.cropChoice button {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-height: 58px;
+}
+.cropChoice button svg {
+  width: 20px;
+  height: 20px;
+}
+.cropPreset button {
+  font-size: 12px;
+  background: #f4f4f8;
+  padding: 5px;
+}
+.cropControls .sub {
+  min-height: 48px;
+  line-height: 1.55;
+}
+.brushPanel {
+  padding: 0 12px 20px 0;
+}
+.brushPanel h3 {
+  margin: 15px 0 8px;
+}
+.brushPanel .sub {
+  line-height: 1.55;
+  margin: 10px 0;
+}
+.brushModes,
+.patternList,
+.brushSwitches {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 5px;
+}
+.patternList {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  max-height: 254px;
+  overflow: auto;
+}
+.brushModes button,
+.patternList button {
+  flex-direction: column;
+  gap: 4px;
+  padding: 5px 1px;
+  font-size: 11px;
+  min-height: 51px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.patternList button > svg {
+  width: 96%;
+  height: 31px;
+}
+.patternList button span {
+  font-size: 10px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+  display: block;
+}
+.brushPanel button.active {
+  background: #f0edff;
+  color: #6042ce;
+  border-color: #b9aaf7;
+}
+.brushRange {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  font-weight: 550;
+  gap: 4px;
+  margin: 9px 2px;
+  font-size: 12px;
+}
+.brushRange output {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  color: #6544d9;
+}
+.brushRange input {
+  grid-column: span 2;
+  width: 100%;
+  margin: 1px 0;
+  accent-color: #6747d8;
+}
+.brushSwitches {
+  grid-template-columns: 1fr 1fr;
+  margin: 12px 0;
+}
+.brushSwitches button,
+.brushPanel > button {
+  font-size: 12px;
+  border: 1px solid var(--line);
+  min-height: 34px;
+  padding: 4px;
+}
+.brushPanel > button {
+  width: 100%;
+  margin: 3px 0;
+}
+
+dialog:has(.iconStudio) {
+  width: min(904px, 96vw);
+}
+.iconStudio {
+  grid-template-columns: 1.04fr 1fr;
+}
+.styleChoice {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 5px;
+}
+.styleChoice button {
+  flex-direction: column;
+  min-width: 0;
+  font-size: 11px;
+  gap: 6px;
+  padding: 7px 0;
+}
+.styleChoice button.active {
+  border: 1px solid #8e74ee;
+  background: #f2effe;
+  color: #5436c5;
+}
+.styleChoice button > svg,
+.styleChoice button > canvas {
+  display: block;
+  width: 100%;
+  height: 43px;
+  object-fit: contain;
+}
+.styleChoice button > svg {
+  stroke: none;
+  fill: initial;
+}
+.styleViews .iconPreview > svg,
+.styleViews .iconPreview > canvas {
+  height: 100%;
+  width: 100%;
+  object-fit: contain;
+}
+
+@media (max-width: 740px) {
+  .iconStudio,
+  .cropStudio {
+    grid-template-columns: 1fr;
+  }
+  .styleViews {
+    position: static;
+  }
+  .styleViews .iconPreview {
+    height: 200px;
+  }
+}
