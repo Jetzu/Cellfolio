@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Cellfolio • Scientific figure studio</title>
+    <link rel="stylesheet" href="style.css" />
+    <link rel="stylesheet" href="features.css" />
+  </head>
+  <body>
+    <header>
+      <div class="brand">
+        <svg viewBox="0 0 36 36" width="34" height="34">
+          <path
+            fill="#7055ed"
+            d="M32 13C28 4 22 1 13 3-3 7-2 29 13 33Q26 37 33 23L24 20C19 30 6 22 12 13Q18 6 24 16Z"
+          />
+          <circle cx="18" cy="18" r="4" fill="#5239c9" />
+          <circle cx="30" cy="8" r="4.3" fill="#aca2ff" /></svg
+        >Cellfolio
+      </div>
+      <span class="sep"></span
+      ><button data-a="file" id="file">File <i data-lucide="chevron-down"></i></button
+      ><span class="sep"></span
+      ><button data-a="undo" title="Undo (Ctrl Z)"><i data-lucide="undo-2"></i></button
+      ><button data-a="redo" title="Redo (Ctrl Shift Z)"><i data-lucide="redo-2"></i></button>
+      <div class="doc">
+        <input aria-label="Figure name" id="name" maxlength="80" /><button
+          data-a="rename"
+          title="Rename figure"
+        >
+          <i data-lucide="pencil"></i>
+        </button>
+      </div>
+      <div class="spacer"></div>
+      <span id="save"></span
+      ><button data-a="saveCopy" class="border quicksave" title="Save a copy to Projects">
+        <i data-lucide="folder-plus"></i>Save copy</button
+      ><button class="primary" data-a="export"><i data-lucide="download"></i>Export</button>
+    </header>
+    <main>
+      <nav id="nav"></nav>
+      <aside><div id="panel"></div></aside>
+      <section id="space">
+        <div id="stage"><div id="paper"></div></div>
+        <div id="bar"></div>
+        <div id="options"></div>
+        <div class="foot">
+          <button data-a="pages" class="float" id="size"></button>
+          <div class="spacer"></div>
+          <div class="float" id="zoom">
+            <button data-a="out" title="Zoom out"><i data-lucide="minus"></i></button
+            ><button id="percent" data-a="fit" title="Fit to window"></button
+            ><button data-a="in" title="Zoom in"><i data-lucide="plus"></i></button
+            ><span class="sep"></span
+            ><button data-a="fit" title="Fit to window"><i data-lucide="maximize"></i></button>
+          </div>
+          <button class="float" data-a="help" title="Help and shortcuts">
+            <i data-lucide="circle-help"></i>
+          </button>
+        </div>
+      </section>
+    </main>
+    <div id="popup" hidden></div>
+    <dialog id="dialog"></dialog>
+    <div id="toast" hidden></div>
+    <input
+      hidden
+      id="upload"
+      type="file"
+      accept="image/png,image/jpeg,image/svg+xml,image/webp"
+      multiple
+    />
+    <input hidden id="open" type="file" accept=".json,.cellfolio" />
+    <script src="lucide.min.js"></script>
+    <script src="data.js"></script>
+    <script src="art.js"></script>
+    <script src="layout.js"></script>
+    <script src="render.js"></script>
+    <script src="studio.js"></script>
+    <script src="features.js"></script>
+  </body>
+</html>

@@ -1,0 +1,23 @@
+{
+  "name": "Cells of the immune system",
+  "layout": "grid",
+  "palette": "teal",
+  "steps": [
+    {
+      "icon": "tc",
+      "label": "T cell"
+    },
+    {
+      "icon": "b357",
+      "label": "B cell"
+    },
+    {
+      "icon": "b434",
+      "label": "Macrophage"
+    },
+    {
+      "icon": "b366",
+      "label": "Dendritic cell"
+    }
+  ]
+}
