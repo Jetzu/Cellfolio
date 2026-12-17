@@ -188,7 +188,8 @@ function paint() {
   const o = one()
   $('#options').innerHTML = !o
     ? ''
-    : btn(
+    : selectionLabel(o) +
+      btn(
         'align',
         'sliders-horizontal',
         'Arrange',
@@ -197,6 +198,9 @@ function paint() {
       ) +
       sep +
       advancedOptions(o) +
+      (sel.length === 1 && o.src && !o.trace
+        ? btn('reuseImage', 'image-plus', 'Make icon', 'Save image to My icons', 'toolCaption')
+        : '') +
       (sel.length === 1
         ? (o.kind === 'text'
             ? btn('edit', 'pencil', '', 'Edit label') +
@@ -207,22 +211,74 @@ function paint() {
             : '') +
           (o.color ? '<input id="color" aria-label="Color" type="color" value="' + o.color + '">' : '') +
           (o.key
-            ? btn('info', 'info', '', 'Icon & license') +
-              '<input title="Adjust hue" aria-label="Adjust hue" type="range" min="0" max="360" id="hue" value="' +
-              (o.hue || 0) +
-              '">'
+            ? btn('info', 'info', '', 'Icon & license') + labeledSlider('hue', 'Hue', o.hue || 0, 360, '°')
             : '') +
-          btn('rotate', 'rotate-cw', '', 'Rotate 15°') +
-          '<input type="range" min="10" max="100" title="Opacity" id="opacity" value="' +
-          o.opacity * 100 +
-          '">' +
+          btn(
+            'rotate',
+            'rotate-cw',
+            '<span>Rotate<br>' + Math.round(o.rot % 360) + '°</span>',
+            'Rotate 15°',
+            'rotateLabeled',
+          ) +
+          labeledSlider('opacity', 'Opacity', o.opacity * 100, 100, '%') +
           sep
         : '') +
-      btn('front', 'bring-to-front', '', 'Bring to front') +
-      btn('back', 'send-to-back', '', 'Send to back') +
-      btn('duplicate', 'copy-plus', '', 'Duplicate') +
-      btn('delete', 'trash-2', '', 'Delete')
+      btn('front', 'bring-to-front', 'Front', 'Bring to front', 'toolCaption') +
+      btn('back', 'send-to-back', 'Back', 'Send to back', 'toolCaption') +
+      btn('duplicate', 'copy-plus', 'Copy', 'Duplicate', 'toolCaption') +
+      btn('delete', 'trash-2', 'Delete', 'Delete', 'toolCaption')
   icons()
+}
+function selectionName(o) {
+  const n = sel.length
+  const name =
+    n > 1
+      ? o.group && current().every((v) => v.group === o.group)
+        ? 'Group · ' + n
+        : n + ' selected'
+      : o.iconName ||
+        (o.key
+          ? nameOf(byId[o.key])
+          : o.text ||
+            {
+              rect: 'Rectangle',
+              image: 'Image',
+              ellipse: 'Ellipse',
+              arrow: 'Arrow',
+              leader: 'Callout',
+              line: o.brush === 'helix' ? 'DNA helix' : o.brush === 'membrane' ? 'Lipid bilayer' : 'Line',
+            }[o.kind] ||
+            o.kind)
+  return name
+}
+function selectionLabel(o) {
+  const name = selectionName(o)
+  return '<span class="selectionLabel" title="' + esc(name) + '">' + esc(name) + '</span>'
+}
+function labeledSlider(key, label, v, max, unit) {
+  return (
+    '<label class="toolSlider"><span>' +
+    label +
+    ' <output>' +
+    Math.round(v) +
+    unit +
+    '</output></span><input id="' +
+    key +
+    '" aria-label="' +
+    label +
+    '" type="range" min="0" max="' +
+    max +
+    '" value="' +
+    Math.round(v) +
+    '" data-unit="' +
+    unit +
+    '"></label>'
+  )
+}
+$('#options').oninput = (e) => {
+  const field = e.target
+  if (field.type === 'range')
+    field.parentElement.querySelector('output').textContent = field.value + field.dataset.unit
 }
 const tabs = [
   ['icons', 'blocks', 'Icons'],
@@ -231,6 +287,7 @@ const tabs = [
   ['templates', 'layout-template', 'Templates'],
   ['text', 'type', 'Text'],
   ['shapes', 'square-dashed', 'Shapes'],
+  ['personal', 'image-plus', 'My icons'],
   ['uploads', 'upload', 'Uploads'],
   ['layers', 'layers', 'Layers'],
   ['projects', 'folder-open', 'Projects'],
@@ -351,9 +408,11 @@ function panelUI() {
     if (panel === 'templates') templatesUI(l)
     if (panel === 'projects') projectsUI(l)
     if (panel === 'layers') layerUI(l)
+    if (panel === 'personal') personalPanel(l)
     if (panel === 'uploads')
       l.innerHTML =
         btn('upload', 'image-plus', 'Upload images', '', 'border') +
+        btn('createIcon', 'wand-sparkles', 'Image to icon') +
         '<p class="sub">PNG, JPEG, WebP or SVG. Saved copies include placed images.</p><div class="grid">' +
         uploads
           .map(
@@ -556,7 +615,17 @@ function setSelection(a) {
 }
 const stage = $('#stage')
 stage.onpointerdown = (e) => {
-  if (e.button === 2 || drag) return
+  if (drag) return
+  // macOS may translate Control + primary click to a secondary button event.
+  if (e.button === 2) {
+    const target = e.target.closest('[data-id]')
+    if (e.ctrlKey && target && mode === 'select') {
+      e.preventDefault()
+      lastClick = null
+      selectItem(target.dataset.id, true)
+    }
+    return
+  }
   const [x, y] = pos(e),
     node = e.target.closest('[data-id]'),
     handle = e.target.dataset.h
@@ -564,15 +633,16 @@ stage.onpointerdown = (e) => {
   if (mode === 'hand' || e.button === 1 || spaceDown) d.mode = 'pan'
   else if (mode === 'select') {
     if (handle != null) {
-      d.mode = handle === 'turn' ? 'turn' : 'resize'
-      d.handle = +handle
+      d.mode = handle.startsWith('curve') ? 'curve' : handle === 'turn' ? 'turn' : 'resize'
+      d.handle = d.mode === 'curve' ? handle : +handle
     } else if (node) {
       const k = node.dataset.id
-      if (e.shiftKey) {
-        selectItem(k, true)
-        return
+      if (e.shiftKey || e.altKey || e.ctrlKey || e.metaKey) {
+        lastClick = null
+        d.toggle = k
+        d.prior = sel.slice()
       }
-      if (!sel.includes(k)) selectItem(k, false)
+      if (!sel.includes(k) && !d.toggle) selectItem(k, false)
       d.mode = 'move'
       d.copy = e.altKey
       if (
@@ -585,21 +655,25 @@ stage.onpointerdown = (e) => {
         lastClick = null
         return
       }
-      lastClick = { id: k, time: Date.now() }
+      lastClick = d.toggle ? null : { id: k, time: Date.now() }
     } else {
       d.mode = 'marquee'
       d.prior = sel.slice()
-      d.add = e.shiftKey
+      d.add = e.shiftKey || e.ctrlKey || e.metaKey
       d.subtract = e.altKey
       if (!d.add && !d.subtract) setSelection([])
     }
   } else if (!e.target.closest('#paper')) return
-  d.orig = clone(current())
+  if (d.toggle && !sel.includes(d.toggle)) {
+    const groupIds = friends(d.toggle)
+    d.dragIds = groupIds
+    d.orig = clone(doc.things.filter((o) => groupIds.includes(o.id)))
+  } else d.orig = clone(current())
   if (d.orig.length) d.box = geo.box(d.orig)
   if (d.mode === 'move')
     d.targets = [
       { x: 0, y: 0, w: doc.w, h: doc.h },
-      ...geo.units(doc.things.filter((o) => !sel.includes(o.id) && !o.hidden && !o.from)),
+      ...geo.units(doc.things.filter((o) => !(d.dragIds || sel).includes(o.id) && !o.hidden && !o.from)),
     ]
 
   drag = d
@@ -627,6 +701,7 @@ stage.onpointermove = (e) => {
     canvas()
     return
   }
+  if (!d.moved && d.dragIds) sel = d.dragIds
   if (d.mode === 'move' && snap && !e.ctrlKey && !e.metaKey) {
     const p = d.orig[0]
     a = Math.round((p.x + a) / 20) * 20 - p.x
@@ -671,6 +746,8 @@ stage.onpointermove = (e) => {
       o.x = d.orig[i].x + a
       o.y = d.orig[i].y + b
     })
+  } else if (d.mode === 'curve') {
+    shapeBrush(d, x, y)
   } else if (d.mode === 'turn' || (d.mode === 'resize' && d.orig.length > 1)) {
     transformDrag(d, x, y, e.shiftKey)
   } else if (d.mode === 'resize') {
@@ -719,6 +796,10 @@ stage.onpointercancel = stage.onpointerup = (e) => {
   if (!d) return
   if (e.type === 'pointercancel') return cancelDrag()
   drag = null
+  if (d.toggle && !d.moved) {
+    selectItem(d.toggle, true)
+    return
+  }
   if (d.mode === 'marquee') {
     setSelection(sel)
     return
@@ -729,7 +810,7 @@ stage.onpointercancel = stage.onpointerup = (e) => {
     editText(null, d.x, d.y)
     return
   }
-  if (!['move', 'resize', 'turn'].includes(d.mode)) {
+  if (!['move', 'resize', 'turn', 'curve'].includes(d.mode)) {
     if (!d.tmp) {
       inserted(defaultShape(d.mode, d.x, d.y))
       return
@@ -800,10 +881,10 @@ function editText(o, x = doc.w / 2, y = doc.h / 2, fs = 28) {
   )
   $('#label').select()
 }
-function download(data, type, ext) {
+function download(data, type, ext, name = doc.name) {
   const a = document.createElement('a')
   a.href = URL.createObjectURL(data instanceof Blob ? data : new Blob([data], { type }))
-  a.download = (doc.name.replace(/[^\w -]/g, '').trim() || 'Figure') + '.' + ext
+  a.download = (name.replace(/[^\w -]/g, '').trim() || 'Figure') + '.' + ext
   document.body.append(a)
   a.click()
   a.remove()
@@ -864,7 +945,7 @@ function exportBox() {
 async function loadDoc(d) {
   await Promise.all(d.things.filter((o) => o.key).map((o) => loadIcon(o.key)))
 }
-async function replaceDoc(d) {
+async function replaceDoc(d, draftId = id()) {
   try {
     await loadDoc(d)
     if (!(await archiveCurrent())) return
@@ -873,7 +954,7 @@ async function replaceDoc(d) {
     future = []
     doc = d
     resetChat()
-    activeDraft = id()
+    activeDraft = draftId
     try {
       localStorage.cfActive = activeDraft
     } catch {}
@@ -1079,7 +1160,7 @@ const acts = {
   help: () =>
     modal(
       'Working in Cellfolio',
-      '<p class="sub">Drag right to enclose objects or left to include anything touched. Shift adds to the selection, Option / Alt subtracts. Drag the circular handle to rotate. Open Arrange to enter dimensions, align or connect objects.</p><div class="kb"><span>Select / pan</span><b>V / H</b><span>Text / arrow / line</span><b>T / A / L</b><span>Rectangle / ellipse</span><b>R / O</b><span>Duplicate while dragging</span><b>Alt / ⌥</b><span>Constrain movement or angle</span><b>Shift</b><span>Bypass snapping</span><b>Ctrl / ⌘</b><span>Copy / paste style</span><b>⌘ ⌥ C / V</b><span>Multiple selection</span><b>Shift + click</b><span>Group / ungroup</span><b>Ctrl / ⌘ G</b><span>Duplicate</span><b>Ctrl / ⌘ D</b><span>Undo</span><b>Ctrl / ⌘ Z</b><span>Save project</span><b>Ctrl / ⌘ S</b></div><p class="sub">Use Build for automatic layouts. Your canvas autosaves locally. Save a copy to Projects to access it via MCP. Use Layers to lock or hide objects. Uploaded images are rasterized. See File → Artwork credits for license details.</p>',
+      '<p class="sub">Drag right to enclose objects or left to include anything touched. Shift adds to the selection, Option / Alt subtracts. Drag the circular handle to rotate. Right-click a selection to align, distribute or group objects. Open Arrange to enter dimensions or connect objects.</p><div class="kb"><span>Select / pan</span><b>V / H</b><span>Text / arrow / line</span><b>T / A / L</b><span>Rectangle / ellipse</span><b>R / O</b><span>Duplicate while dragging</span><b>Alt / ⌥</b><span>Constrain movement or angle</span><b>Shift</b><span>Bypass snapping</span><b>Ctrl / ⌘</b><span>Copy / paste style</span><b>⌘ ⌥ C / V</b><span>Multiple selection</span><b>Shift / ⌥ / Ctrl / ⌘ + click</b><span>Group / ungroup</span><b>Ctrl / ⌘ G</b><span>Duplicate</span><b>Ctrl / ⌘ D</b><span>Undo</span><b>Ctrl / ⌘ Z</b><span>Save project</span><b>Ctrl / ⌘ S</b></div><p class="sub">Use Build for automatic layouts. Your canvas autosaves locally. Save a copy to Projects to access it via MCP. Use Layers to lock or hide objects. Uploaded images are rasterized. See File → Artwork credits for license details.</p>',
     ),
 }
 document.addEventListener('pointerdown', (e) => {
@@ -1168,7 +1249,12 @@ $('#options').onchange = (e) => {
 }
 document.addEventListener('keydown', (e) => {
   if (!home.hidden && e.key === 'Escape' && !dialog.open && e.target.tagName !== 'INPUT') {
+    if (closeFigureMenu(true)) return
     closeHome()
+    return
+  }
+  if (e.key === 'Escape' && !popup.hidden) {
+    popup.hidden = true
     return
   }
   if (drag && e.key === 'Escape') {

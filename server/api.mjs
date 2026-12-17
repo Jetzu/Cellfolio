@@ -144,6 +144,7 @@ export function service(engine, store, origin) {
     name: record.doc.name,
     created: record.created,
     source: record.source,
+    ...(record.trashedAt ? { trashedAt: record.trashedAt } : {}),
     parent: record.parent,
     count: record.doc.things.length,
     url: origin + '/#figure=' + record.id,
@@ -165,11 +166,42 @@ export function service(engine, store, origin) {
     await store.write(record, meta)
     return meta
   }
-  async function read(id) {
+  async function read(id, includeTrash = false) {
     ensure(typeof id === 'string' && keyPattern.test(id), 'Invalid figure ID')
     const record = await store.read(id)
-    ensure(record, 'Figure not found in your projects')
+    ensure(record && (includeTrash || !record.trashedAt), 'Figure not found in your projects')
     return record
+  }
+  async function list(cursor, trash = false) {
+    // A page can contain only discarded items. Continue until a match or the end.
+    let page
+    do {
+      page = await store.list(cursor)
+      page.figures = page.figures.filter((r) => Boolean(r.trashedAt) === trash)
+      cursor = page.cursor
+    } while (!page.figures.length && cursor)
+    return page
+  }
+  async function manage(id, input) {
+    const { action, name } = input || {}
+    ensure(['rename', 'duplicate', 'trash', 'restore'].includes(action), 'Unknown figure action')
+    const record = await read(id, action === 'restore')
+    if (action === 'restore') {
+      ensure(record.trashedAt, 'This figure is already in your workspace')
+      delete record.trashedAt
+    } else if (action === 'trash') {
+      record.trashedAt = new Date().toISOString()
+    } else {
+      ensure(
+        typeof name === 'string' && name.trim() && name.trim().length <= 100,
+        'Enter a name of 1–100 characters',
+      )
+      record.doc.name = name.trim()
+      if (action === 'duplicate') return save(record.doc, 'Studio', id)
+    }
+    const meta = summary(record)
+    await store.update(record, meta)
+    return meta
   }
   async function execute(name, args = {}) {
     const definition = tools.find((t) => t.name === name)
@@ -189,14 +221,14 @@ export function service(engine, store, origin) {
       return { icons: engine.search(args.query, args.limit) }
     }
     if (name === 'list_templates') return { templates: engine.templates }
-    if (name === 'list_figures') return store.list(args.cursor)
+    if (name === 'list_figures') return list(args.cursor)
     if (name === 'get_figure') {
       const r = await read(args.id)
       return {
         ...summary(r),
         width: r.doc.w,
         height: r.doc.h,
-        objects: r.doc.things.map(({ src, ...o }) => o),
+        objects: r.doc.things.map(({ src, trace, ...o }) => o),
       }
     }
     const cleanAdd = (arr) => {
@@ -244,7 +276,7 @@ export function service(engine, store, origin) {
     const { method, id, params } = message
     const base = { jsonrpc: '2.0', id: id ?? null }
     if (method?.startsWith('notifications/')) return null
-    const info = { name: 'cellfolio', version: '2.2.0' },
+    const info = { name: 'cellfolio', version: '2.3.0' },
       capabilities = { tools: {} }
     if (method === 'server/discover')
       return { ...base, result: { supportedVersions: ['2026-07-28'], capabilities, serverInfo: info } }
@@ -271,15 +303,17 @@ export function service(engine, store, origin) {
       return { ...base, result: { isError: true, content: [{ type: 'text', text: e.message }] } }
     }
   }
-  return { save, read, execute, rpc }
+  return { save, read, list, manage, execute, rpc }
 }
 export function bucketStore(bucket, user) {
   const prefix = 'figures/' + encodeURIComponent(user) + '/'
+  async function put(r, meta) {
+    const summary = encodeURIComponent(JSON.stringify({ ...meta, url: undefined }))
+    await bucket.put(prefix + r.id, JSON.stringify(r), { customMetadata: { summary } })
+  }
   return {
-    async write(r, meta) {
-      const summary = encodeURIComponent(JSON.stringify({ ...meta, url: undefined }))
-      await bucket.put(prefix + r.id, JSON.stringify(r), { customMetadata: { summary } })
-    },
+    write: put,
+    update: put,
     async read(key) {
       const obj = await bucket.get(prefix + key)
       return obj ? obj.json() : null
@@ -323,9 +357,15 @@ export async function handle(request, engine, store, base) {
       return json(await api.save(await request.json(), 'Studio'), 201)
     }
     if (p === '/api/figures' && request.method === 'GET')
-      return json(await store.list(url.searchParams.get('cursor') || undefined))
+      return json(
+        await api.list(url.searchParams.get('cursor') || undefined, url.searchParams.get('trash') === '1'),
+      )
+    if (post && /^\/api\/figures\/[^/]+$/.test(p)) {
+      ensure(request.headers.get('content-type')?.includes('application/json'), 'Expected JSON')
+      return json(await api.manage(p.split('/').pop(), await request.json()))
+    }
     if (p.startsWith('/api/figures/') && request.method === 'GET')
-      return json(await api.read(p.split('/').pop()))
+      return json(await api.read(p.split('/').pop(), url.searchParams.get('trash') === '1'))
     return json({ error: 'Not found' }, 404)
   } catch (e) {
     return json({ error: e.message }, store ? 400 : 401)

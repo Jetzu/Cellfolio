@@ -6,7 +6,7 @@ let smart = true,
 const pageBox = () => ({ x: 0, y: 0, w: doc.w, h: doc.h })
 const round = (n) => Math.round(n * 100) / 100
 const isLine = (o) => ['arrow', 'line', 'leader'].includes(o.kind)
-const libraryCategories = [...new Set(['Cells', 'Proteins', 'Lab', 'Health', ...categories])]
+const libraryCategories = [...new Set(['Cells', 'Proteins', 'Lab', 'Health', 'Reactome', ...categories])]
 let pins = []
 try {
   pins = JSON.parse(localStorage.cfCategoryPins || '[]').filter((k) => libraryCategories.includes(k))
@@ -90,6 +90,61 @@ function handles() {
           .join(''),
     )
   }
+  if (list.length === 1 && b.brush) {
+    const l = Math.hypot(b.w, b.h),
+      x = b.rx ? b.w : 0,
+      y = b.ry ? b.h : 0
+    const [a, c, u, v] = brushCurve(b).controls
+    const angle = (Math.atan2(b.h - 2 * y, b.w - 2 * x) * 180) / Math.PI
+    const control = (k, x, y) =>
+      '<circle data-h="' +
+      k +
+      '" cx="' +
+      x +
+      '" cy="' +
+      y +
+      '" r="' +
+      6.5 / scale +
+      '" fill="#ffb448" stroke="#743e07" stroke-width="' +
+      1.25 / scale +
+      '" style="cursor:move"><title>Drag to shape the curve</title></circle>'
+    html += group(
+      'translate(' +
+        b.x +
+        ' ' +
+        b.y +
+        ') rotate(' +
+        b.rot +
+        ' ' +
+        b.w / 2 +
+        ' ' +
+        b.h / 2 +
+        ') translate(' +
+        x +
+        ' ' +
+        y +
+        ') rotate(' +
+        angle +
+        ')',
+      '<path d="M0 0L' +
+        a +
+        ' ' +
+        c +
+        'M' +
+        l +
+        ' 0L' +
+        u +
+        ' ' +
+        v +
+        '" stroke="#8e5792" stroke-width="' +
+        1.5 / scale +
+        '" stroke-dasharray="' +
+        4 / scale +
+        '" fill="none" pointer-events="none"/>' +
+        control('curve1', a, c) +
+        control('curve2', u, v),
+    )
+  }
   if (drag?.end) {
     const [x, y] = drag.end
     html +=
@@ -153,7 +208,7 @@ function cancelDrag() {
   } else if (d.moved) {
     doc = past.pop()
     future = d.redo
-    sel = d.orig.map((o) => o.id)
+    sel = d.prior || d.orig.map((o) => o.id)
   }
   setSelection(sel)
 }
@@ -280,14 +335,45 @@ Object.assign(acts, {
     inspector()
   },
 })
+const alignmentButtons = [
+  ['left', 'align-start-vertical', '', 'Align left'],
+  ['center', 'align-center-vertical', '', 'Center horizontally'],
+  ['right', 'align-end-vertical', '', 'Align right'],
+  ['topEdge', 'align-start-horizontal', '', 'Align top'],
+  ['middle', 'align-center-horizontal', '', 'Center vertically'],
+  ['bottom', 'align-end-horizontal', '', 'Align bottom'],
+]
+function quickArrange() {
+  const count = geo.units(current()).length
+  const target = count === 1 ? 'page' : relative
+  return (
+    '<div class="quickArrange"><label>Align to <select id="quickTarget" aria-label="Align to"><option value="selection" ' +
+    (count === 1 ? 'disabled' : '') +
+    '>Selection</option><option value="page" ' +
+    (target === 'page' ? 'selected' : '') +
+    '>Canvas</option></select></label><div class="shortRow">' +
+    alignmentButtons.map((a) => btn(...a)).join('') +
+    '</div>' +
+    (count > 1
+      ? '<div class="shortRow distribute">' +
+        btn('spaceX', 'move-horizontal', 'Horizontal', 'Distribute horizontally') +
+        btn('spaceY', 'move-vertical', 'Vertical', 'Distribute vertically') +
+        '</div>'
+      : '') +
+    '</div>'
+  )
+}
 stage.oncontextmenu = (e) => {
   e.preventDefault()
-  if (drag) return
+  if (drag || e.ctrlKey) return
   const k = e.target.closest('[data-id]')?.dataset.id
   if (k && !sel.includes(k)) selectItem(k, false)
   const menu = sel.length
     ? [
-        ['align', 'sliders-horizontal', 'Arrange…'],
+        ['align', 'sliders-horizontal', 'More arrange options…'],
+        ...(sel.length === 2 && !current().some(isLine)
+          ? [['connect', 'move-up-right', 'Connect with arrow']]
+          : []),
         ['same', 'scan', 'Select same ' + (one().key ? 'icon' : 'type')],
         ['copy', 'copy', 'Copy'],
         ['cut', 'scissors', 'Cut'],
@@ -315,11 +401,19 @@ stage.oncontextmenu = (e) => {
         ['fit', 'maximize', 'Fit canvas'],
       ]
   if (clip.length) menu.splice(2, 0, ['paste', 'clipboard', 'Paste'])
-  popup.innerHTML = menu.map((a) => btn(...a)).join('')
+  popup.innerHTML = (sel.length ? quickArrange() : '') + menu.map((a) => btn(...a)).join('')
+  const target = $('#quickTarget')
+  if (target)
+    target.onchange = () => {
+      relative = target.value
+      if ($('#relative')) $('#relative').value = relative
+    }
+  popup.scrollTop = 0
   popup.hidden = false
   icons()
   popup.style.left = Math.max(4, Math.min(e.clientX, innerWidth - popup.offsetWidth - 6)) + 'px'
   popup.style.top = Math.max(4, Math.min(e.clientY, innerHeight - popup.offsetHeight - 6)) + 'px'
+  popup.querySelector('button')?.focus({ preventScroll: true })
 }
 function inspector() {
   const el = $('#inspector')
@@ -360,7 +454,7 @@ function inspector() {
   let html =
     '<div class="selectionNote">' +
     (n === 1
-      ? esc(o.key ? nameOf(byId[o.key]) : o.kind)
+      ? esc(selectionName(o))
       : n + ' objects · ' + count + ' selection' + (count === 1 ? '' : 's')) +
     '</div>' +
     '<h3>Transform <small>px</small></h3><div class="metrics">' +
@@ -383,17 +477,7 @@ function inspector() {
     '<h3>Align to</h3><select id="relative" aria-label="Align to"><option value="selection" ' +
     (count === 1 ? 'disabled' : '') +
     '>Selection</option><option value="page">Canvas</option></select>' +
-    buttons(
-      [
-        ['left', 'align-start-vertical', '', 'Align left'],
-        ['center', 'align-center-vertical', '', 'Center horizontally'],
-        ['right', 'align-end-vertical', '', 'Align right'],
-        ['topEdge', 'align-start-horizontal', '', 'Align top'],
-        ['middle', 'align-center-horizontal', '', 'Center vertically'],
-        ['bottom', 'align-end-horizontal', '', 'Align bottom'],
-      ],
-      'six',
-    )
+    buttons(alignmentButtons, 'six')
   if (count > 1)
     html +=
       '<h3>Distribute</h3>' +
@@ -411,9 +495,16 @@ function inspector() {
   if (n === 1 && o.kind === 'line')
     html +=
       '<h3>Line style</h3><select data-field="brush" aria-label="Line style"><option value="">Plain line</option><option value="membrane">Lipid bilayer</option><option value="helix">DNA double helix</option></select>'
+  if (n === 1 && o.brush)
+    html +=
+      '<p class="sub">Drag the two gold handles to shape the curve.</p><div class="metrics">' +
+      field('spacing', 'Spacing', o.spacing || 1, 0.5, 2.5) +
+      '</div>' +
+      btn('straighten', 'minus', 'Straighten brush', '', 'border')
   if (n === 1 && isLine(o))
     html +=
-      '<h3>Connector</h3><label>Curvature<input type="range" min="-1" max="1" step=".05" data-field="bend" value="' +
+      (o.brush ? '<h3>Brush</h3>' : '<h3>Connector</h3>') +
+      '<label>Curvature<input type="range" min="-1" max="1" step=".05" data-field="bend" value="' +
       (o.bend || 0) +
       '"></label>' +
       (o.kind === 'arrow'
@@ -501,6 +592,7 @@ function inspector() {
       } else {
         if (k === 'weight') o.stroke ??= '#344764'
         if (k === 'stroke') o.weight ??= 2
+        if (k === 'bend' || k === 'brush') delete o.controls
         o[k] = v
       }
     })
@@ -521,7 +613,7 @@ for (const [action, axis, type] of [
   ['gapY', 'y', 'gap'],
 ]) {
   acts[action] = () => {
-    const page = $('#relative').value === 'page' ? pageBox() : null
+    const page = geo.units(current()).length === 1 || relative === 'page' ? pageBox() : null
     const gap = Number($('[data-field=gap]')?.value ?? 16)
     if (!Number.isFinite(gap) || Math.abs(gap) > 5000) return toast('Choose a gap from −5000 to 5000 px.')
     change(() => geo.arrange(current(), axis, type, page, gap))
@@ -533,3 +625,23 @@ for (const [key, value] of [
   ['textEnd', 'end'],
 ])
   acts[key] = () => change(() => (one().align = value))
+
+acts.straighten = () =>
+  change(() => {
+    delete one().controls
+    one().bend = 0
+  })
+function shapeBrush(d, x, y) {
+  const p = d.orig[0],
+    len = Math.hypot(p.w, p.h)
+  if (!len) return
+  const theta = (p.rot * Math.PI) / 180 + Math.atan2(p.ry ? -p.h : p.h, p.rx ? -p.w : p.w)
+  const dx = x - p.x - p.w / 2,
+    dy = y - p.y - p.h / 2
+  const a = p.controls?.slice() || [1 / 3, (2 * (p.bend || 0)) / 3, 2 / 3, (2 * (p.bend || 0)) / 3]
+  const i = d.handle === 'curve1' ? 0 : 2
+  const clamp = (v) => Math.min(3, Math.max(-3, v))
+  a[i] = clamp(0.5 + (dx * Math.cos(theta) + dy * Math.sin(theta)) / len)
+  a[i + 1] = clamp((-dx * Math.sin(theta) + dy * Math.cos(theta)) / len)
+  one().controls = a
+}

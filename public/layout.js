@@ -44,18 +44,26 @@ function createEngine(library) {
   }))
     if (index.has(i)) index.get(i).label = l
   const collections = {
+    Reactome: (a) => a.category.startsWith('Reactome · '),
     Health: (a) => a.author === 'Health Icons',
     Lab: (a) =>
       /lab_apparatus|equipment|cell_culture|devices|imaging|diagnostics|procedures/i.test(a.category),
     Cells: (a) =>
-      ['Cells', 'Cell_types', 'Cell_lines'].includes(a.category) ||
+      ['Cells', 'Cell_types', 'Cell_lines', 'Reactome · cell type'].includes(a.category) ||
       (/\b(cells?|t lymphocyte|lymphocytes?|macrophages?|monocytes?|erythrocytes?|neutrophils?|granulocytes?|platelets?|adipocytes?|astrocytes?|hepatocytes?|leukocytes?|osteoblasts?|osteoclasts?|microglia|neurons?|fibroblasts?|dendritic|plasmablast|eosinophil|basophil|keratinocyte|myelocyte|promyelocyte|oocyte|sperm)\b/.test(
         clean(a.name),
       ) &&
         !/cell (membrane|division|cycle|culture|signaling)/.test(clean(a.name)) &&
         a.category !== 'Proteins'),
     Proteins: (a) =>
-      ['Proteins', 'Receptors_channels', 'Peptides'].includes(a.category) ||
+      [
+        'Proteins',
+        'Receptors_channels',
+        'Peptides',
+        'Reactome · protein',
+        'Reactome · receptor',
+        'Reactome · transporter',
+      ].includes(a.category) ||
       (/\b(protein|receptors?|enzymes?|antibodies|antibody|antigen|igg|iga|igm|ige|igd|cytokine|integrin|collagen|channel|histone|kinase|polymerase|tubulin|hemoglobin|insulin)\b/.test(
         clean(a.name),
       ) &&
@@ -236,6 +244,14 @@ function createEngine(library) {
           a.to = o.to
         }
         if (o.kind === 'line' && ['membrane', 'helix'].includes(o.brush)) a.brush = o.brush
+        if (
+          a.brush &&
+          Array.isArray(o.controls) &&
+          o.controls.length === 4 &&
+          o.controls.every((n) => number(n, -3, 3))
+        )
+          a.controls = [...o.controls]
+        if (a.brush && number(o.spacing, 0.5, 2.5)) a.spacing = o.spacing
         if (number(o.bend, -1, 1)) a.bend = o.bend
         if (['bar', 'double', 'open'].includes(o.tip)) a.tip = o.tip
       }
@@ -260,6 +276,26 @@ function createEngine(library) {
           'Invalid image',
         )
         a.src = o.src
+        if (typeof o.pdbCode === 'string' && /^[0-9][A-Z0-9]{3}$/.test(o.pdbCode)) a.pdbCode = o.pdbCode
+        if (o.trace) {
+          const { width, segments } = o.trace
+          requireValue(
+            number(width, 0.1, 15) &&
+              Array.isArray(segments) &&
+              segments.length > 0 &&
+              segments.length <= 6500 &&
+              segments.every(
+                (s) =>
+                  Array.isArray(s) &&
+                  s.length === 9 &&
+                  color(s[0]) &&
+                  s.slice(1).every((v) => number(v, -256, 512)),
+              ),
+            'Invalid structure trace',
+          )
+          a.trace = { width, segments }
+        }
+        if (typeof o.iconName === 'string') a.iconName = o.iconName.slice(0, 100)
       } else {
         a.color = color(o.color) ? o.color : '#27324c'
         if (o.kind === 'text') {

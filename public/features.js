@@ -359,7 +359,7 @@ function layerUI(el) {
         ? '<img alt="" src="' + esc(o.src || art[o.key] || '') + '">'
         : ico(o.kind === 'text' ? 'type' : 'shapes')) +
       '<span class="clip">' +
-      esc(o.text || (o.key ? nameOf(byId[o.key]) : o.kind)) +
+      esc(o.text || o.iconName || (o.key ? nameOf(byId[o.key]) : o.kind)) +
       '</span></button><button title="' +
       (o.hidden ? 'Show' : 'Hide') +
       '">' +
@@ -370,7 +370,11 @@ function layerUI(el) {
       ico(o.locked ? 'lock' : 'lock-open') +
       '</button>'
     const [pick, show, lock] = row.querySelectorAll('button')
-    pick.onclick = (e) => selectItem(o.id, e.shiftKey)
+    pick.oncontextmenu = (e) => {
+      e.preventDefault()
+      if (e.ctrlKey) selectItem(o.id, true)
+    }
+    pick.onclick = (e) => selectItem(o.id, e.shiftKey || e.ctrlKey || e.altKey || e.metaKey)
     function flip(field) {
       const y = el.scrollTop
       change(() => {
@@ -392,7 +396,13 @@ function advancedOptions(o) {
     return btn('group', same ? 'ungroup' : 'group', '', same ? 'Ungroup' : 'Group') + sep
   }
   if (o.key || o.src)
-    return btn('flip', 'flip-horizontal-2', '', 'Flip horizontally', o.flip ? 'active' : '')
+    return btn(
+      'flip',
+      'flip-horizontal-2',
+      'Flip',
+      'Flip horizontally',
+      'toolCaption ' + (o.flip ? 'active' : ''),
+    )
   if (o.kind === 'text') return btn('italic', 'italic', '', 'Italic', o.italic ? 'active' : '')
   if (['line', 'arrow', 'leader'].includes(o.kind))
     return (

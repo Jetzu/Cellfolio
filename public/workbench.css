@@ -487,3 +487,430 @@ header .brand {
     top: 60px;
   }
 }
+/* Figure actions stay outside the main card button for keyboard and pointer access. */
+.figureTile {
+  position: relative;
+  min-width: 0;
+}
+.figureTile .figureCard {
+  width: 100%;
+}
+.figureTile .cardLabel {
+  padding-right: 56px;
+}
+.moreFigure {
+  position: absolute;
+  right: 12px;
+  bottom: 18px;
+  width: 32px;
+  height: 32px;
+  min-height: 32px;
+  padding: 4px;
+  color: #5a6073;
+}
+.moreFigure[aria-expanded='true'],
+.moreFigure:hover {
+  background: #eeeaff;
+  color: #593dc5;
+}
+.moreFigure svg.lucide {
+  width: 21px;
+  height: 21px;
+  stroke-width: 2.5;
+}
+#figureMenu {
+  position: fixed;
+  z-index: 11;
+  background: white;
+  border-radius: 12px;
+  padding: 5px;
+  width: 214px;
+  max-height: calc(100dvh - 16px);
+  overflow: auto;
+  border: 1px solid #e3e3ed;
+  box-shadow:
+    0 10px 32px #1e204121,
+    0 2px 6px #1b28400c;
+}
+#figureMenu button {
+  width: 100%;
+  justify-content: flex-start;
+  padding: 10px 12px;
+  gap: 12px;
+  font-size: 13px;
+  font-weight: 490;
+}
+#figureMenu button svg {
+  width: 17px;
+  height: 17px;
+  color: #73768b;
+}
+#figureMenu [data-figure-action='trash'] {
+  color: #b32c43;
+}
+#figureMenu [data-figure-action='trash'] svg {
+  color: inherit;
+}
+#figureMenu [data-figure-action='trash']:hover {
+  background: #fff0f2;
+}
+#figureMenu [data-figure-action='download'],
+#figureMenu [data-figure-action='trash'] {
+  border-top: 1px solid var(--line);
+  margin-top: 3px;
+}
+#figureMenu button:focus-visible {
+  outline-offset: -2px;
+}
+.figureTile .restoreFigure {
+  position: absolute;
+  right: 51px;
+  bottom: 18px;
+  min-height: 32px;
+  color: #6344cd;
+  font-size: 12px;
+  gap: 5px;
+  background: #f2effe;
+}
+.restoreFigure svg.lucide {
+  width: 15px;
+  height: 15px;
+}
+.figureTile:has(.restoreFigure) .cardLabel {
+  padding-right: 145px;
+}
+.figureTile .cardLabel span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.figureConfirm {
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+  color: #515771;
+}
+.confirmButtons {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 10px;
+  margin-top: 18px;
+}
+dialog .confirmButtons button {
+  margin: 0;
+  width: auto;
+  min-height: 38px;
+  padding-inline: 16px;
+}
+.confirmButtons .danger {
+  background: #c13247;
+}
+.confirmButtons .danger:hover {
+  background: #a32338;
+}
+.galleryEmpty {
+  grid-column: 1/-1;
+  display: grid;
+  place-items: center;
+  gap: 8px;
+  padding: 52px 12px;
+  color: #6b7284;
+}
+.galleryEmpty svg.lucide {
+  width: 30px;
+  height: 30px;
+  margin-bottom: 8px;
+}
+.galleryEmpty strong {
+  font-size: 17px;
+  color: #343952;
+}
+#popup:has(.quickArrange) {
+  width: 267px;
+  max-height: calc(100dvh - 16px);
+  scrollbar-width: thin;
+}
+#popup:has(.quickArrange) > button {
+  min-height: 30px;
+  padding: 7px 10px;
+  font-size: 13px;
+  gap: 11px;
+}
+#popup:has(.quickArrange) > button svg {
+  width: 16px;
+  height: 16px;
+  color: #63697e;
+}
+#popup:has(.quickArrange) > [data-a='delete'] {
+  color: #b52f45;
+  border-top: 1px solid var(--line);
+  margin-top: 4px;
+}
+#popup:has(.quickArrange) > [data-a='delete'] svg {
+  color: inherit;
+}
+.quickArrange {
+  padding: 5px 3px 8px;
+  border-bottom: 1px solid var(--line);
+  margin-bottom: 4px;
+}
+.quickArrange label {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  font-size: 13px;
+  font-weight: 550;
+  padding: 0 4px;
+  margin-bottom: 6px;
+}
+.quickArrange select {
+  font-size: 13px;
+  padding: 6px 26px 6px 10px;
+}
+.shortRow {
+  display: flex;
+  gap: 2px;
+  align-items: center;
+}
+#popup .shortRow button {
+  justify-content: center;
+  flex: 1;
+  padding: 6px 3px;
+  min-width: 0;
+  font-size: 12px;
+  gap: 5px;
+}
+#popup .shortRow button:hover {
+  background: var(--soft);
+  color: var(--purple);
+}
+#popup .shortRow button svg {
+  width: 17px;
+  height: 17px;
+}
+#popup .distribute {
+  background: #f6f7fa;
+  border-radius: 7px;
+  margin-top: 4px;
+}
+#popup .distribute button {
+  background: transparent;
+}
+#popup .shortRow button:focus-visible {
+  outline-offset: -2px;
+}
+#popup .distribute button:hover {
+  background: var(--soft);
+}
+#options .selectionLabel {
+  max-width: 145px;
+  min-width: 60px;
+  font-size: 13px;
+  font-weight: 630;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  margin: 0 6px 0 9px;
+}
+#options label.toolSlider {
+  display: grid;
+  gap: 2px;
+  min-width: 90px;
+  padding: 2px 6px;
+  font-size: 11px;
+  color: #535970;
+}
+.toolSlider span {
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+  align-items: center;
+  font-weight: 520;
+}
+.toolSlider output {
+  color: #5d43bb;
+  font-variant-numeric: tabular-nums;
+}
+#options .toolSlider input[type='range'] {
+  width: 100%;
+  height: 15px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+#options button.toolCaption,
+#options button.rotateLabeled {
+  font-size: 10px;
+  font-weight: 520;
+  color: #4e5368;
+  gap: 3px;
+  flex-direction: column;
+  min-width: 39px;
+  height: 42px;
+  padding: 4px 5px;
+}
+#options button.rotateLabeled {
+  flex-direction: row;
+  gap: 5px;
+}
+#options button.toolCaption svg,
+#options button.rotateLabeled svg {
+  width: 17px;
+  height: 17px;
+}
+#options button[data-a='delete']:hover {
+  background: #ffedef;
+  color: #b82643;
+}
+#options button[data-a='info'] {
+  padding: 4px;
+  min-width: 28px;
+}
+#options .sep {
+  margin-inline: 2px;
+}
+#options {
+  max-width: calc(100% - 14px);
+}
+#options .toolCaption.active {
+  background: var(--soft);
+  color: var(--purple);
+}
+#options .rotateLabeled span {
+  line-height: 1.45;
+}
+.contextReceipt {
+  display: block;
+  color: #6443c0;
+  margin-top: 8px;
+  font-size: 11px;
+}
+#chatPane .contextReceipt {
+  color: #645595;
+}
+.personal > .border {
+  margin: 0 0 8px;
+  justify-content: center;
+}
+.personalGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.personalGrid > p {
+  grid-column: 1/-1;
+}
+.personalGrid > div {
+  position: relative;
+  min-width: 0;
+}
+.personalGrid .myArt {
+  flex-direction: column;
+  background: #f7f8fb;
+  gap: 7px;
+  min-width: 0;
+  padding: 14px 6px 10px;
+  font-size: 12px;
+}
+.personalGrid .myArt:hover {
+  background: #f0edff;
+}
+.personalGrid .myArt span {
+  max-width: 100%;
+}
+.personalGrid .myArt img {
+  width: 100%;
+  height: 94px;
+  object-fit: contain;
+  cursor: grab;
+}
+.personalGrid button.personalEdit {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  width: 25px;
+  min-height: 23px;
+  padding: 2px;
+  justify-content: center;
+}
+dialog:has(.iconPreview),
+dialog:has(.importBox) {
+  width: min(480px, 95vw);
+  max-height: 92dvh;
+  overflow: auto;
+}
+.iconPreview {
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  display: grid;
+  place-items: center;
+  height: clamp(150px, 28vh, 295px);
+  background: repeating-conic-gradient(#f0f1f6 0 25%, white 0 50%) 0 0/20px 20px;
+  overflow: hidden;
+  padding: 14px;
+}
+.iconPreview canvas,
+.iconPreview svg {
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  object-fit: contain;
+}
+.iconSettings {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px 16px;
+  margin-block: 16px;
+}
+.iconSettings label,
+.importBox .row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  min-width: 0;
+}
+dialog .iconSettings input:not([type='checkbox']),
+dialog .iconSettings select {
+  margin: 0;
+  flex: 1;
+  min-width: 0;
+  padding: 4px;
+  accent-color: var(--purple);
+}
+dialog .iconSettings input[type='color'] {
+  height: 28px;
+}
+dialog .importBox input:not([type='checkbox']),
+dialog .importBox .row button {
+  margin: 6px 0;
+  width: auto;
+  min-width: 0;
+}
+dialog .importBox .row input:not([type='checkbox']) {
+  flex: 1;
+}
+dialog .importBox #transferCommand {
+  width: 100%;
+  font-size: 12px;
+}
+dialog .importBox #browsePdb,
+dialog .importBox .row .border {
+  flex: 1;
+  min-height: 40px;
+}
+.iconError {
+  color: #775031;
+  font-size: 13px;
+  line-height: 1.5;
+  margin: 10px 0 0;
+}
+.iconError:empty {
+  display: none;
+}
+@media (min-width: 1000px) {
+  #options .selectionLabel {
+    max-width: 120px;
+  }
+}

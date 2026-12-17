@@ -49,6 +49,11 @@ async function setup() {
       if (url.host !== 'studio' || url.username || url.password)
         return new Response('Forbidden', { status: 403 })
       const name = url.pathname === '/' ? '/index.html' : url.pathname
+      if (name === '/api/structure') {
+        if (request.headers.get('origin') && request.headers.get('origin') !== base)
+          return new Response('Forbidden', { status: 403 })
+        return require('./structures.cjs').structures(request)
+      }
       if (name === '/api/assistant') {
         if (request.headers.get('origin') && request.headers.get('origin') !== base)
           return new Response('Forbidden', { status: 403 })
@@ -230,5 +235,6 @@ if (mcp) {
     .then(setup)
     .then(() => app.on('activate', () => openWindow()))
     .catch(failed)
+  app.on('before-quit', () => require('./structures.cjs').cleanup())
   app.on('window-all-closed', () => app.quit())
 }

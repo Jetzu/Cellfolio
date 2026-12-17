@@ -30,6 +30,25 @@ module.exports = async function audit(win) {
     if(!credit(health).includes('Health Icons'))throw Error('Missing credit')
     const {providers:available}=await (await fetch('/api/assistant')).json()
     let ai='No local model'
+    if(available.some(p=>p.id==='codex') && ${process.env.CELLFOLIO_CONNECTED_TEST === '1'}){
+      const response=await (await fetch('/api/assistant',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({provider:'codex',context:'Title: Teal sample 48. A fictional example.',question:'Read the exact title using the figure tool and return only the title.',draft:false,history:''})})).json()
+      if(!response.used||!response.text?.includes('Teal sample 48'))throw Error('Connected chat test failed '+JSON.stringify(response))
+      console.log('Connected chat verified')
+    }
+    const example=assets.find(o=>o.reactome&&o.category==='Reactome · protein')
+    const rxImage=new Image()
+    rxImage.src=await loadIcon(example.id)
+    await rxImage.decode()
+    if(!credit(example).includes('Reactome'))throw Error('Missing source')
+    if(${process.env.CELLFOLIO_CONNECTED_TEST === '1'}){
+      const pdb=await (await fetch('/api/structure?pdb=1UBQ')).json()
+      if(!pdb.data)throw Error('PDB test failed '+pdb.error)
+      const chains=parseChains(pdb.data)
+      if(chains.get('A').length!==76)throw Error('Wrong residue count')
+      proteinPreview(pdb.data,'Ubiquitin','1UBQ')
+      if(document.querySelectorAll('.iconPreview path').length!==75)throw Error('Trace render failed')
+      dialog.close()
+    }
     if(available.some(p=>p.id==='apple')){
       panel='assistant';providers=available;modelId='apple';panelUI()
       await sendChat('Draw gene expression from DNA to RNA to protein.',true)

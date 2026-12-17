@@ -93,10 +93,13 @@ async function sendChat(prompt, asDraft) {
     const r = await response.json()
     if (key !== chatKey) return
     if (r.error) throw Error(r.error)
+    const source =
+      r.used === true ? 'Read figure via MCP' : r.used === false ? 'Figure context was not read' : ''
     if (asDraft) {
       const plan = makePlan(r, prompt)
       messages.push({
         plan,
+        source,
         text:
           plan.name +
           '\n' +
@@ -107,7 +110,7 @@ async function sendChat(prompt, asDraft) {
               '.'
             : '\nReview the suggested icons and labels before opening.'),
       })
-    } else if (typeof r.text === 'string') messages.push({ text: r.text })
+    } else if (typeof r.text === 'string') messages.push({ text: r.text, source })
     else throw Error('Try rephrasing your request.')
   } catch (err) {
     if (key === chatKey) messages.push({ text: err.message })
@@ -132,37 +135,47 @@ async function discoverModels() {
     const r = await (await fetch('/api/assistant')).json()
     providers = r.providers
     modelNote = r.error
-    modelId = providers.find((p) => p.id === modelId)?.id || providers[0]?.id || ''
+    modelId =
+      providers.find((p) => p.id === (modelId || localStorage.cfAssistant))?.id || providers[0]?.id || ''
   } catch {
     providers = []
-    modelNote = 'Open the Cellfolio desktop app to use on-device chat.'
+    modelNote = 'Open the Cellfolio desktop app to use connected chat.'
   }
   refreshChat()
 }
 function chatPanel(p) {
   p.insertAdjacentHTML(
     'beforeend',
-    '<div id="chatPane"><div class="row modelRow"><select id="models" aria-label="On-device model"></select>' +
+    '<div id="chatPane"><div class="row modelRow"><select id="models" aria-label="Assistant provider"></select>' +
       btn('discover', 'refresh-cw', '', 'Refresh models') +
       btn('clearChat', 'message-square-plus', '', 'New chat') +
       '</div><div id="messages" class="scroll" aria-live="polite"></div><form id="composer"><textarea placeholder="Ask about this figure…" aria-label="Message" maxlength="1600" id="prompt"></textarea><div class="row"><select id="chatMode" aria-label="Assistant mode"><option value="chat">Chat</option><option value="draft">Draft figure</option></select><button class="primary" title="Send" aria-label="Send">' +
       ico('arrow-up') +
-      '</button></div></form><small>Uses figure labels and positions on this device. Check scientific details before use.</small></div>',
+      '</button></div></form><small id="dataNotice"></small></div>',
   )
   const log = $('#messages'),
     input = $('#prompt'),
     model = $('#models')
   if (!providers) {
     providers = []
-    modelNote = 'Checking local models…'
+    modelNote = 'Checking assistants…'
     discoverModels()
   }
   model.innerHTML = providers.length
     ? providers.map((o) => '<option value="' + esc(o.id) + '">' + esc(o.name) + '</option>').join('')
     : '<option>Local model</option>'
   model.value = modelId
+  $('#dataNotice').textContent = providers.find((p) => p.id === modelId)?.connected
+    ? 'Send shares this chat and a summary of selected or visible objects with ' +
+      (modelId === 'codex' ? 'Codex' : 'Claude Code') +
+      ' via MCP. Image pixels stay local. Account usage applies.'
+    : 'Uses figure labels and positions on this device. Check scientific details before use.'
+  model.disabled = chatBusy
   model.onchange = () => {
     modelId = model.value
+    try {
+      localStorage.cfAssistant = modelId
+    } catch {}
     resetChat()
   }
   if (!providers.length) log.textContent = modelNote
@@ -179,7 +192,12 @@ function chatPanel(p) {
       const b = document.createElement('button')
       b.textContent = text
       b.className = 'border suggestion'
-      b.onclick = () => sendChat(text, make)
+      b.onclick = () => {
+        chatInput = input.value = text
+        $('#chatMode').value = make ? 'draft' : 'chat'
+        $('#chatMode').dispatchEvent(new Event('change'))
+        input.focus()
+      }
       log.append(b)
     }
   }
@@ -187,6 +205,12 @@ function chatPanel(p) {
     const bubble = document.createElement('div')
     bubble.className = m.me ? 'bubble me' : 'bubble'
     bubble.textContent = m.text
+    if (m.source) {
+      const info = document.createElement('small')
+      info.textContent = m.source
+      info.className = 'contextReceipt'
+      bubble.append(info)
+    }
     if (m.plan) {
       const button = document.createElement('button')
       button.textContent = 'Review draft'

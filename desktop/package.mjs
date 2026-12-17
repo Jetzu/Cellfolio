@@ -7,7 +7,7 @@ import { execFileSync } from 'node:child_process'
 const root = fileURLToPath(new URL('../', import.meta.url))
 const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'cellfolio-stage-'))
 const out = path.join(root, 'release')
-const version = '2.2.0'
+const version = '2.3.0'
 try {
   for (const entry of [
     'public',
@@ -16,6 +16,9 @@ try {
     'server/api.mjs',
     'desktop/main.cjs',
     'desktop/assistant.cjs',
+    'desktop/structures.cjs',
+    'desktop/connected.cjs',
+    'desktop/figure-context.cjs',
     'desktop/smoke.cjs',
     'desktop/app.png',
   ]) {

@@ -1,4 +1,4 @@
-import { mkdir, readFile, writeFile, readdir } from 'node:fs/promises'
+import { mkdir, readFile, writeFile, readdir, rename, unlink } from 'node:fs/promises'
 import path from 'node:path'
 import { root } from './common.mjs'
 export function diskStore(folder = process.env.CELLFOLIO_DIR || path.join(root, '.figures')) {
@@ -10,6 +10,17 @@ export function diskStore(folder = process.env.CELLFOLIO_DIR || path.join(root, 
     async write(record) {
       await mkdir(folder, { recursive: true })
       await writeFile(target(record.id), JSON.stringify(record), { flag: 'wx', mode: 0o600 })
+    },
+    async update(record) {
+      // Only publish fully written edits. Readers see either the old or the new file.
+      const file = target(record.id)
+      const temp = file + '.' + crypto.randomUUID() + '.tmp'
+      try {
+        await writeFile(temp, JSON.stringify(record), { flag: 'wx', mode: 0o600 })
+        await rename(temp, file)
+      } finally {
+        await unlink(temp).catch(() => {})
+      }
     },
     async read(id) {
       try {

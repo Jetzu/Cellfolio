@@ -5,23 +5,59 @@ const esc = (s) =>
     (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' })[c],
   )
 
-// Parameterize both brushes along the same quadratic curve as the connector.
-function brushPath(type, length, bend, stroke, color) {
-  const count = Math.max(2, Math.min(480, Math.round(length / (stroke * (type === 'helix' ? 1.5 : 3.3)))))
+// Two independent control points support arcs and S-shaped bilayers.
+function brushCurve(o) {
+  const length = Math.hypot(o.w, o.h)
+  const [a, b, c, d] = (o.controls || [1 / 3, (2 * (o.bend || 0)) / 3, 2 / 3, (2 * (o.bend || 0)) / 3]).map(
+    (v) => v * length,
+  )
+  const sample = (t) => {
+    const u = 1 - t
+    return [
+      3 * u * u * t * a + 3 * u * t * t * c + t * t * t * length,
+      3 * u * u * t * b + 3 * u * t * t * d,
+      Math.atan2(
+        u * u * b + 2 * u * t * (d - b) - t * t * d,
+        u * u * a + 2 * u * t * (c - a) + t * t * (length - c),
+      ),
+    ]
+  }
+  return { sample, controls: [a, b, c, d], trace: 'M0 0C' + [a, b, c, d, length, 0].join(' ') }
+}
+function brushPath(o, stroke, color) {
+  const type = o.brush
+  const curve = brushCurve(o)
+  // Sample by arc length so the repeats do not bunch up on bends.
+  const steps = 160,
+    dist = [0]
+  let prev = curve.sample(0)
+  for (let i = 1; i <= steps; i++) {
+    const q = curve.sample(i / steps)
+    dist.push(dist.at(-1) + Math.hypot(q[0] - prev[0], q[1] - prev[1]))
+    prev = q
+  }
+  const length = dist.at(-1)
+  const count = Math.max(
+    2,
+    Math.min(600, Math.round(length / (stroke * (type === 'helix' ? 1.5 : 3.3) * (o.spacing || 1)))),
+  )
   let result = '',
     first = '',
-    second = ''
+    second = '',
+    idx = 1
   const point = (t, offset) => {
-    const angle = Math.atan2(2 * bend * (1 - 2 * t), length)
-    return [t * length - offset * Math.sin(angle), 2 * t * (1 - t) * bend + offset * Math.cos(angle)].map(
+    const [x, y, angle] = curve.sample(t)
+    return [x - offset * Math.sin(angle), y + offset * Math.cos(angle)].map(
       (x) => Math.round(x * 100) / 100,
     )
   }
   for (let i = 0; i <= count; i++) {
-    const t = i / count
+    const at = (i / count) * length
+    while (idx < steps && dist[idx] < at) idx++
+    const t = (idx - 1 + (at - dist[idx - 1]) / (dist[idx] - dist[idx - 1] || 1)) / steps
     if (type === 'membrane') {
       const [x, y] = point(t, 0)
-      const angle = (Math.atan2(2 * bend * (1 - 2 * t), length) * 180) / Math.PI
+      const angle = (curve.sample(t)[2] * 180) / Math.PI
       const lipid = path('M-.65 -3.4V-.45M.65 -3.4V-.45', 'none', color, 0.48) + cir(0, -4.7, 1.3, color)
       result += group(
         'translate(' + x + ' ' + y + ') rotate(' + angle + ') scale(' + stroke + ')',
@@ -41,6 +77,20 @@ function brushPath(type, length, bend, stroke, color) {
     result += path(first, 'none', color, stroke) + path(second, 'none', '#279eaa', stroke)
   return result
 }
+function traceDrawing(trace) {
+  return (
+    '<g fill="none" stroke-linecap="round" stroke-width="' +
+    trace.width +
+    '">' +
+    trace.segments
+      .map(
+        ([color, x, y, ...p]) =>
+          '<path stroke="' + color + '" d="M' + x + ' ' + y + 'C' + p.join(' ') + '"/>',
+      )
+      .join('') +
+    '</g>'
+  )
+}
 function svgThing(o, edit) {
   if (o.hidden) return ''
   const { w, h, color: c, weight: sw = 3 } = o
@@ -56,6 +106,7 @@ function svgThing(o, edit) {
       '" href="' +
       esc(o.src || art[o.key] || '') +
       '"/>'
+  if (o.trace) b = group('scale(' + w / 256 + ' ' + h / 256 + ')', traceDrawing(o.trace))
   if (o.flip && (o.key || o.src)) b = group('translate(' + w + ' 0) scale(-1 1)', b)
   if (o.flipY && (o.key || o.src)) b = group('translate(0 ' + h + ') scale(1 -1)', b)
   if (o.kind === 'text')
@@ -109,7 +160,7 @@ function svgThing(o, edit) {
       a = (Math.atan2(v - y, u - x) * 180) / Math.PI
     const curve = (o.bend || 0) * l,
       angle = (Math.atan2(2 * curve, l) * 180) / Math.PI
-    const trace = 'M0 0Q' + l / 2 + ' ' + curve + ' ' + l + ' 0'
+    const trace = o.brush ? brushCurve(o).trace : 'M0 0Q' + l / 2 + ' ' + curve + ' ' + l + ' 0'
     const tip =
       o.tip === 'bar'
         ? path('M0 ' + -sw * 3 + 'V' + sw * 3, 'none', c, sw)
@@ -118,14 +169,14 @@ function svgThing(o, edit) {
           : path('M0 0l-' + sw * 5 + ' -' + sw * 2.35 + 'v' + sw * 4.7 + 'Z', c)
     b = group(
       'translate(' + x + ' ' + y + ') rotate(' + a + ')',
-      (o.brush ? brushPath(o.brush, l, curve, sw, c) : path(trace, 'none', c, sw)) +
+      (o.brush ? brushPath(o, sw, c) : path(trace, 'none', c, sw)) +
         (o.kind === 'arrow'
           ? group('translate(' + l + ' 0) rotate(' + -angle + ')', tip) +
             (o.tip === 'double' ? group('rotate(' + (180 + angle) + ')', tip) : '')
           : o.kind === 'leader'
             ? cir(l, 0, 4, c)
             : '') +
-        (edit ? path(trace, 'none', 'transparent', Math.max(14, sw)) : ''),
+        (edit ? path(trace, 'none', 'transparent', Math.max(14, o.brush ? sw * 10 : sw)) : ''),
     )
   }
   if (o.dashed) b = b.replace('<path ', '<path stroke-dasharray="' + sw * 3 + ' ' + sw * 2 + '" ')
@@ -173,6 +224,17 @@ function svgDoc(d, edit = false, transparent = false) {
 }
 
 function credit(o) {
+  if (o?.reactome)
+    return (
+      o.name +
+      ' · ' +
+      o.author +
+      ' · Reactome (' +
+      o.reactome +
+      '), CSHL, OICR and EBI · https://reactome.org/icon-lib · https://github.com/reactome/reactome_illustrations/blob/main/icons/' +
+      o.reactome +
+      '.svg · CC BY 4.0 https://creativecommons.org/licenses/by/4.0/ · scaled for the figure, may be rotated, flipped or recolored.'
+    )
   if (o?.health)
     return (
       o.name +
@@ -208,8 +270,24 @@ function credit(o) {
 }
 function credits(figure = doc) {
   return (
-    [...new Set(figure.things.filter((o) => o.key).map((o) => credit(byId[o.key])))].join('\n\n') ||
-    'No library icons in this figure.'
+    [
+      ...new Set(
+        figure.things
+          .filter((o) => o.key || o.iconName)
+          .map((o) =>
+            o.key
+              ? credit(byId[o.key])
+              : o.iconName +
+                (o.pdbCode
+                  ? ' · Cellfolio Cα trace from https://www.rcsb.org/structure/' +
+                    o.pdbCode +
+                    ' (CC0), first model, selected chains.'
+                  : o.trace
+                    ? ' · Cα trace from user-provided coordinates.'
+                    : ' · User-supplied image. Check source permissions.'),
+          ),
+      ),
+    ].join('\n\n') || 'No library icons in this figure.'
   )
 }
 
