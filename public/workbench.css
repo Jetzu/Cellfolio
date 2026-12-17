@@ -1,0 +1,489 @@
+#popup {
+  max-height: calc(100dvh - 60px);
+  overflow: auto;
+}
+#home[hidden],
+.collections:empty,
+[hidden] {
+  display: none !important;
+}
+.collections {
+  flex-wrap: wrap;
+  max-height: 120px;
+  overflow: auto;
+  gap: 6px;
+}
+.collections button {
+  flex: 0 1 auto;
+  min-width: 0;
+  white-space: normal;
+  text-align: left;
+  overflow-wrap: anywhere;
+  min-height: 30px;
+  font-size: 12px;
+  padding: 5px 9px;
+}
+nav {
+  gap: 3px;
+  padding-block: 9px;
+}
+nav button {
+  min-height: 51px;
+  height: clamp(51px, 7.3vh, 64px);
+}
+nav [data-a='panel-assistant']:not(.active) {
+  color: #6948d7;
+}
+header .brand {
+  padding: 0 3px;
+}
+#options,
+#bar {
+  scrollbar-width: thin;
+}
+#options {
+  width: max-content;
+}
+#options [data-a='align'] {
+  font-size: 13px;
+  font-weight: 600;
+  color: #5a40c0;
+}
+#bar {
+  top: 12px;
+}
+#options {
+  top: 66px;
+}
+#paper .obj > .hit {
+  pointer-events: all;
+}
+#inspector {
+  margin-top: 14px;
+  padding-right: 12px;
+}
+#inspector h3 {
+  margin: 18px 0 10px;
+  font-size: 13px;
+}
+#inspector small {
+  color: var(--dim);
+  font-weight: 450;
+  margin-left: 4px;
+}
+#inspector .selectionNote {
+  background: #f4f2fd;
+  color: #5c47ab;
+  font-weight: 550;
+  padding: 10px 12px;
+  border-radius: 8px;
+  overflow-wrap: anywhere;
+  text-transform: capitalize;
+}
+.metrics,
+.tools {
+  display: grid;
+  gap: 8px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin-bottom: 10px;
+}
+#inspector label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: #686e7e;
+  font-size: 12px;
+}
+#inspector input:not([type='checkbox']) {
+  min-width: 0;
+  flex: 1;
+  background: #f6f7fa;
+  border: 1px solid #e8eaf0;
+  border-radius: 7px;
+  padding: 8px 5px;
+  color: #28273a;
+  font: 500 13px Inter;
+  appearance: textfield;
+  width: 0;
+  height: 34px;
+}
+#inspector input[type='number']::-webkit-inner-spin-button {
+  appearance: none;
+}
+#inspector select {
+  width: 100%;
+  margin-bottom: 8px;
+  font-size: 13px;
+}
+#inspector input {
+  accent-color: var(--purple);
+}
+#inspector button {
+  font-size: 12px;
+}
+#inspector .tools {
+  display: flex;
+  gap: 3px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 3px;
+  margin: 6px 0 12px;
+}
+#inspector .tools button {
+  min-width: 0;
+  flex: 1;
+  padding: 5px;
+  gap: 5px;
+}
+#inspector .tools svg {
+  width: 17px;
+}
+.gapRow {
+  display: flex;
+  gap: 7px;
+  margin: 8px 0 14px;
+}
+.gapRow label {
+  min-width: 0;
+  flex: 1;
+}
+.gapRow button {
+  background: #f4f3fc;
+}
+.wide {
+  width: 100%;
+}
+.blankHint,
+.chatStart {
+  padding: 32px 8px 15px;
+  line-height: 1.55;
+  color: #656b7e;
+  font-size: 13px;
+}
+.blankHint b,
+.chatStart h2 {
+  color: #272837;
+  display: block;
+  font-size: 17px;
+}
+.blankHint > svg,
+.chatStart > svg {
+  color: var(--purple);
+  width: 32px;
+  height: 32px;
+  margin-bottom: 12px;
+}
+#chatPane {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  padding: 16px 0 18px;
+  gap: 12px;
+}
+.modelRow {
+  gap: 4px;
+}
+#models {
+  font-size: 12px;
+}
+#messages {
+  font-size: 13px;
+  line-height: 1.55;
+  padding-right: 10px;
+}
+#chatPane small {
+  font-size: 11px;
+  line-height: 1.45;
+  color: var(--dim);
+}
+.chatStart {
+  padding: 24px 0 4px;
+}
+.suggestion {
+  width: 100%;
+  white-space: normal;
+  text-align: left;
+  justify-content: flex-start;
+  font-size: 13px;
+  margin: 7px 0;
+  padding: 11px;
+}
+.bubble {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  border-radius: 12px;
+  margin: 10px 0;
+  padding: 12px;
+  background: #f5f6fa;
+  user-select: text;
+}
+.bubble.me {
+  background: #eee9ff;
+  color: #4f36ac;
+  margin-left: 18px;
+}
+.bubble button {
+  margin-top: 10px;
+  color: var(--purple);
+}
+#composer {
+  padding: 10px;
+  border: 1px solid #dcdce7;
+  border-radius: 14px;
+  box-shadow: 0 3px 10px #20145a08;
+}
+#composer:focus-within {
+  border-color: #9c85ea;
+}
+#composer textarea {
+  font: 14px/1.5 Inter;
+  resize: none;
+  width: 100%;
+  height: 78px;
+  border: 0;
+  outline: 0;
+  color: inherit;
+}
+#composer button {
+  min-height: 34px;
+  padding: 7px;
+}
+#chatMode {
+  max-width: 145px;
+  font-size: 12px;
+  border: 0;
+  background-color: #f4f2fb;
+  margin-right: auto;
+}
+#home {
+  position: fixed;
+  inset: 0;
+  z-index: 9;
+  background: #f7f8fb;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.homeHeader {
+  background: white;
+  border-bottom: 1px solid var(--line);
+}
+.homeInner,
+.homeBody {
+  width: min(1360px, 91vw);
+  margin: auto;
+}
+.homeInner,
+.homeTitle,
+.homeControls,
+.homeTabs {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.homeInner {
+  height: 72px;
+}
+.homeInner button {
+  color: #5d47bd;
+}
+.homeTitle {
+  margin: 42px 0 26px;
+}
+.homeTitle h1 {
+  font-size: 30px;
+  letter-spacing: -1.25px;
+  font-weight: 680;
+  margin: 0;
+}
+.homeTitle button,
+.homeControls .field,
+.homeControls select,
+.homeControls .border {
+  height: 40px;
+  padding-inline: 14px;
+}
+.homeControls .border {
+  padding: 10px;
+}
+.homeControls {
+  padding-bottom: 16px;
+  border-bottom: 1px solid #e1e3ec;
+  flex-wrap: wrap;
+}
+.homeControls .field {
+  margin: 0;
+  background: white;
+  max-width: 255px;
+}
+.homeControls select {
+  flex: none;
+  padding-right: 34px;
+}
+.homeTabs {
+  gap: 4px;
+}
+.homeTabs button {
+  background: transparent;
+  color: var(--dim);
+  font-weight: 580;
+  font-size: 15px;
+  padding: 10px 14px;
+}
+.homeTabs .chosen,
+.homeTabs button:hover {
+  background: #ece8fd;
+  color: #5a3bca;
+}
+#cards,
+.starters {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(270px, 100%), 1fr));
+  gap: 22px;
+  margin-top: 22px;
+}
+.figureCard {
+  display: block;
+  position: relative;
+  text-align: left;
+  border: 1px solid #dfe1e9;
+  border-radius: 14px;
+  overflow: hidden;
+  padding: 0;
+  white-space: normal;
+  min-width: 0;
+  box-shadow: 0 2px 3px #1c233504;
+  transition:
+    border-color 0.15s,
+    box-shadow 0.15s;
+}
+.figureCard:hover {
+  background: white;
+  border-color: #a898e5;
+  box-shadow: 0 4px 14px #48359a11;
+}
+.thumb {
+  aspect-ratio: 1.65;
+  padding: 20px;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  background: white;
+  color: #828798;
+  font-size: 12px;
+  border-bottom: 1px solid #edeef3;
+}
+.thumb svg {
+  display: block;
+  max-height: 100%;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  min-width: 0;
+}
+.cardLabel {
+  padding: 16px 18px 17px;
+}
+.cardLabel strong {
+  font-weight: 610;
+  font-size: 15px;
+  letter-spacing: -0.25px;
+}
+.cardLabel span {
+  display: block;
+  font-size: 12px;
+  font-weight: 450;
+  margin-top: 6px;
+  color: #717789;
+}
+.badge {
+  position: absolute;
+  right: 11px;
+  top: 11px;
+  color: #6240ce;
+  background: #f1eeff;
+  font-size: 11px;
+  padding: 5px 8px;
+  border-radius: 6px;
+}
+#starterRow {
+  margin: 42px 0 64px;
+}
+#starterRow h2 {
+  font-size: 19px;
+}
+#starterRow .row button {
+  background: transparent;
+  color: #6446cb;
+}
+#galleryNotice:not(:empty) {
+  padding: 12px 0;
+  color: #9e451a;
+}
+@media (min-width: 1200px) {
+  #cards,
+  .starters {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+@media (max-width: 1110px) {
+  #save {
+    display: none;
+  }
+  .doc {
+    max-width: 24%;
+  }
+  .quicksave {
+    display: none;
+  }
+}
+@media (max-width: 900px) {
+  .homeTitle {
+    margin-top: 26px;
+  }
+  .homeControls .field {
+    max-width: 200px;
+  }
+  .homeControls .field input {
+    width: 120px;
+  }
+  .brand {
+    font-size: 18px;
+  }
+  .doc {
+    left: 58%;
+    max-width: 25%;
+  }
+}
+@media (max-width: 680px) {
+  .homeTitle,
+  .homeControls {
+    flex-wrap: wrap;
+  }
+  .homeTitle h1 {
+    width: 100%;
+    font-size: 26px;
+  }
+  .homeTitle .spacer,
+  .homeControls .spacer {
+    display: none;
+  }
+  .homeTabs {
+    width: 100%;
+  }
+  .homeInner .brand {
+    display: flex;
+  }
+  .homeControls .field {
+    flex: 1;
+  }
+  .homeControls .field input {
+    width: 65px;
+  }
+  #homeButton {
+    display: flex;
+  }
+  #options {
+    top: 60px;
+  }
+}

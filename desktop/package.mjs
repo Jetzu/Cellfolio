@@ -3,10 +3,11 @@ import fs from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
 import { packager } from '@electron/packager'
 import os from 'node:os'
+import { execFileSync } from 'node:child_process'
 const root = fileURLToPath(new URL('../', import.meta.url))
 const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'cellfolio-stage-'))
 const out = path.join(root, 'release')
-const version = '2.1.0'
+const version = '2.2.0'
 try {
   for (const entry of [
     'public',
@@ -14,6 +15,7 @@ try {
     'scripts/store.mjs',
     'server/api.mjs',
     'desktop/main.cjs',
+    'desktop/assistant.cjs',
     'desktop/smoke.cjs',
     'desktop/app.png',
   ]) {
@@ -50,6 +52,14 @@ try {
       win32metadata: { CompanyName: 'Cellfolio Studio', ProductName: 'Cellfolio' },
       extendInfo: { NSHighResolutionCapable: true },
     })
+    if (platform === 'darwin' && arch === 'arm64' && process.platform === 'darwin') {
+      const dest = path.join(result[0], 'Cellfolio.app/Contents/Resources/CellfolioAssistant')
+      execFileSync(
+        'swiftc',
+        ['-parse-as-library', '-target', 'arm64-apple-macos26.0', 'desktop/Assistant.swift', '-o', dest],
+        { stdio: 'inherit' },
+      )
+    }
     console.log(result)
   }
 } finally {

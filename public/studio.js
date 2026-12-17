@@ -113,6 +113,7 @@ const status = (s) => {
   icons()
 }
 function save() {
+  if (ready) markEdited()
   try {
     localStorage.cellfolio_v1 = JSON.stringify(doc)
     status('Saved')
@@ -130,6 +131,7 @@ function finish() {
   paint()
   save()
   if (panel === 'layers') panelUI()
+  updateContext()
 }
 function change(fn) {
   snapshot()
@@ -151,52 +153,8 @@ function rename() {
   el.value = doc.name
   el.style.width = Math.max(100, doc.name.length * 8.6 + 25) + 'px'
 }
-function handles() {
-  const r = 5 / scale
-  return current()
-    .map((o) => {
-      const w = o.w,
-        h = o.h,
-        a = one() === o && sel.length === 1
-      return group(
-        'translate(' + o.x + ' ' + o.y + ') rotate(' + o.rot + ' ' + w / 2 + ' ' + h / 2 + ')',
-        '<rect width="' +
-          w +
-          '" height="' +
-          h +
-          '" fill="none" pointer-events="none" stroke="#7552ec" stroke-width="' +
-          1.5 / scale +
-          '"/>' +
-          (a
-            ? [
-                [0, 0],
-                [w, 0],
-                [0, h],
-                [w, h],
-              ]
-                .map(
-                  ([x, y], i) =>
-                    '<circle data-h="' +
-                    i +
-                    '" cx="' +
-                    x +
-                    '" cy="' +
-                    y +
-                    '" r="' +
-                    r +
-                    '" fill="white" stroke="#7552ec" stroke-width="' +
-                    1.6 / scale +
-                    '" style="cursor:' +
-                    (i === 0 || i === 3 ? 'nwse' : 'nesw') +
-                    '-resize"/>',
-                )
-                .join('')
-            : ''),
-      )
-    })
-    .join('')
-}
 function canvas() {
+  geo.connect(doc.things)
   const { clientWidth: w, clientHeight: h } = $('#stage')
   scale =
     Math.max(0.02, Math.min((w - (w < 570 ? 28 : Math.min(124, w * 0.122))) / doc.w, (h - 176) / doc.h)) *
@@ -221,6 +179,7 @@ function fit() {
   canvas()
 }
 function paint() {
+  if (panel === 'arrange') inspector()
   canvas()
   rename()
   $('[data-a=undo]').disabled = !past.length
@@ -229,7 +188,15 @@ function paint() {
   const o = one()
   $('#options').innerHTML = !o
     ? ''
-    : advancedOptions(o) +
+    : btn(
+        'align',
+        'sliders-horizontal',
+        'Arrange',
+        'Position, size and alignment',
+        panel === 'arrange' ? 'active' : '',
+      ) +
+      sep +
+      advancedOptions(o) +
       (sel.length === 1
         ? (o.kind === 'text'
             ? btn('edit', 'pencil', '', 'Edit label') +
@@ -259,6 +226,8 @@ function paint() {
 }
 const tabs = [
   ['icons', 'blocks', 'Icons'],
+  ['arrange', 'sliders-horizontal', 'Arrange'],
+  ['assistant', 'sparkles', 'Assistant'],
   ['templates', 'layout-template', 'Templates'],
   ['text', 'type', 'Text'],
   ['shapes', 'square-dashed', 'Shapes'],
@@ -282,6 +251,7 @@ function toolbar() {
       .join('') +
     sep +
     btn('upload', 'image-plus', '', 'Upload image') +
+    btn('guides', 'magnet', '', 'Smart guides (hold Ctrl or ⌘ to bypass)', smart ? 'active' : '') +
     btn('grid', 'grid-3x3', '', 'Snap to grid', snap ? 'active' : '') +
     sep +
     btn('builder', 'sparkles', '<span>Build</span>', 'Build a figure', 'buildBtn')
@@ -312,7 +282,11 @@ function panelUI() {
     '</h2>' +
     btn('collapse', 'panel-left-close', '', 'Collapse sidebar') +
     '</div>'
-  if (panel === 'icons') {
+  if (panel === 'arrange') {
+    p.insertAdjacentHTML('beforeend', '<div id="inspector" class="scroll"></div>')
+    inspector()
+  } else if (panel === 'assistant') chatPanel(p)
+  else if (panel === 'icons') {
     p.insertAdjacentHTML(
       'beforeend',
       '<div class="field">' +
@@ -322,7 +296,7 @@ function panelUI() {
         ' icons" id="search" aria-label="Search icons" value="' +
         esc(query) +
         '"></div><div class="row"><select id="category" aria-label="Filter by category"><option value="">All categories</option>' +
-        categories
+        libraryCategories
           .map(
             (c) =>
               '<option value="' +
@@ -335,19 +309,20 @@ function panelUI() {
           )
           .join('') +
         '</select>' +
+        btn('pin', 'pin', '', 'Pin category', 'border') +
         btn('favorites', 'heart', '', 'Favorites', 'border ' + (favOnly ? 'active' : '')) +
         '</div><div class="collections">' +
-        ['Cells', 'Proteins']
+        pins
           .map(
             (key) =>
               '<button data-collection="' +
-              key +
+              esc(key) +
               '" aria-pressed="' +
               (cat === key) +
               '">' +
-              key +
+              esc(key.replaceAll('_', ' ')) +
               ' <small>' +
-              assets.filter((a) => a.collections.includes(key)).length +
+              assets.filter((a) => a.category === key || a.collections.includes(key)).length +
               '</small></button>',
           )
           .join('') +
@@ -397,6 +372,8 @@ function panelUI() {
         ['line', 'minus', 'Line'],
         ['arrow', 'move-up-right', 'Arrow'],
         ['leader', 'git-commit-horizontal', 'Callout line'],
+        ['membrane', 'waves', 'Lipid bilayer'],
+        ['helix', 'dna', 'DNA double helix'],
       ]
         .map(([a, i, n]) => btn('add-' + a, i, n))
         .join('')
@@ -427,6 +404,7 @@ function panelUI() {
   canvas()
 }
 function gallery() {
+  pinControls()
   for (const b of $$('[data-collection]'))
     b.setAttribute('aria-pressed', String(cat === b.dataset.collection))
   let fmt = (s) => s.toLowerCase().replace(/[-_ ]+/g, ' ')
@@ -439,6 +417,21 @@ function gallery() {
           fmt([o.name, o.tags, o.category, o.label, o.author, ...o.collections].join(' ')).includes(w),
         ),
     )
+  if (cat === 'Health') {
+    const order = [
+      'body',
+      'blood',
+      'diagnostics',
+      'devices',
+      'conditions',
+      'medications',
+      'specialties',
+      'people',
+      'ppe',
+    ]
+    const rank = (o) => order.indexOf(o.category.split(' · ')[1]) + 1 || 100
+    results.sort((a, b) => rank(a) - rank(b))
+  }
   if (cat === 'Proteins' || cat === 'Cells')
     results.sort((a, b) => Number(b.category === cat) - Number(a.category === cat))
   if (query.trim())
@@ -539,6 +532,8 @@ async function addIcon(k, x = doc.w / 2, y = doc.h / 2) {
   }
 }
 function shape(m, x, y, u, v) {
+  if (['membrane', 'helix'].includes(m))
+    return { ...line(x, y, u, v, 'line', m === 'helix' ? '#6c58c5' : '#3e94ad', 3), brush: m }
   if (['line', 'arrow', 'leader'].includes(m)) return line(x, y, u, v, m, '#343857', 4)
   return item(m, Math.min(x, u), Math.min(y, v), Math.abs(u - x), Math.abs(v - y), {
     color: m === 'rect' ? '#d8dcf9' : '#8ad6d4',
@@ -557,6 +552,7 @@ function setSelection(a) {
   sel = a
   paint()
   if (panel === 'layers') panelUI()
+  updateContext()
 }
 const stage = $('#stage')
 stage.onpointerdown = (e) => {
@@ -568,7 +564,7 @@ stage.onpointerdown = (e) => {
   if (mode === 'hand' || e.button === 1 || spaceDown) d.mode = 'pan'
   else if (mode === 'select') {
     if (handle != null) {
-      d.mode = 'resize'
+      d.mode = handle === 'turn' ? 'turn' : 'resize'
       d.handle = +handle
     } else if (node) {
       const k = node.dataset.id
@@ -578,6 +574,7 @@ stage.onpointerdown = (e) => {
       }
       if (!sel.includes(k)) selectItem(k, false)
       d.mode = 'move'
+      d.copy = e.altKey
       if (
         lastClick?.id === k &&
         Date.now() - lastClick.time < 370 &&
@@ -590,11 +587,21 @@ stage.onpointerdown = (e) => {
       }
       lastClick = { id: k, time: Date.now() }
     } else {
-      setSelection([])
-      return
+      d.mode = 'marquee'
+      d.prior = sel.slice()
+      d.add = e.shiftKey
+      d.subtract = e.altKey
+      if (!d.add && !d.subtract) setSelection([])
     }
   } else if (!e.target.closest('#paper')) return
   d.orig = clone(current())
+  if (d.orig.length) d.box = geo.box(d.orig)
+  if (d.mode === 'move')
+    d.targets = [
+      { x: 0, y: 0, w: doc.w, h: doc.h },
+      ...geo.units(doc.things.filter((o) => !sel.includes(o.id) && !o.hidden && !o.from)),
+    ]
+
   drag = d
   stage.setPointerCapture(e.pointerId)
 }
@@ -613,21 +620,60 @@ stage.onpointermove = (e) => {
     return
   }
   if (!d.moved && Math.hypot(a, b) * scale < 3) return
-  if (snap && d.mode === 'move') {
+  if (d.mode === 'marquee') {
+    d.moved = true
+    d.end = [x, y]
+    sel = geo.marquee(doc.things, [d.x, d.y], d.end, d.add || d.subtract ? d.prior : [], d.subtract)
+    canvas()
+    return
+  }
+  if (d.mode === 'move' && snap && !e.ctrlKey && !e.metaKey) {
     const p = d.orig[0]
     a = Math.round((p.x + a) / 20) * 20 - p.x
     b = Math.round((p.y + b) / 20) * 20 - p.y
   }
   if (!d.moved && d.mode !== 'text') {
+    d.redo = future
     snapshot()
     d.moved = true
+    if (d.copy) {
+      const copies = duplicateItems(d.orig)
+      doc.things.push(...copies)
+      sel = copies.map((o) => o.id)
+    }
+    if (['move', 'resize', 'turn'].includes(d.mode))
+      for (const o of current()) {
+        if (o.from && !(sel.includes(o.from) && sel.includes(o.to))) {
+          delete o.from
+          delete o.to
+        }
+      }
   }
-  if (d.mode === 'move')
+  if (d.mode === 'move') {
+    const horizontal = Math.abs(a) > Math.abs(b)
+    if (e.shiftKey) {
+      if (horizontal) b = 0
+      else a = 0
+    }
+    d.guides = []
+    if (smart && !snap && !e.ctrlKey && !e.metaKey) {
+      for (const axis of ['x', 'y']) {
+        if (e.shiftKey && (axis === 'x') !== horizontal) continue
+        const hit = geo.guide(d.box, d.targets, axis, axis === 'x' ? a : b, 5 / scale)
+        if (hit) {
+          if (axis === 'x') a += hit.diff
+          else b += hit.diff
+          d.guides.push({ axis, ...hit })
+        }
+      }
+    }
     current().forEach((o, i) => {
       o.x = d.orig[i].x + a
       o.y = d.orig[i].y + b
     })
-  else if (d.mode === 'resize') {
+  } else if (d.mode === 'turn' || (d.mode === 'resize' && d.orig.length > 1)) {
+    transformDrag(d, x, y, e.shiftKey)
+  } else if (d.mode === 'resize') {
     const o = one(),
       p = d.orig[0],
       left = d.handle % 2 === 0,
@@ -643,13 +689,24 @@ stage.onpointermove = (e) => {
       ah = p.h * f
       if (p.fs) o.fs = p.fs * f
     }
-    o.w = Math.max(0, aw)
-    o.h = Math.max(0, ah)
+    o.w = Math.max(p.fs ? 1 : 0, aw)
+    o.h = Math.max(p.fs ? 1 : 0, ah)
     let vx = ((o.w - p.w) * (left ? -1 : 1)) / 2,
       vy = ((o.h - p.h) * (top ? -1 : 1)) / 2
     o.x = p.x + (p.w - o.w) / 2 + c * vx - s * vy
     o.y = p.y + (p.h - o.h) / 2 + s * vx + c * vy
   } else if (d.mode !== 'text') {
+    if (e.shiftKey) {
+      if (['line', 'arrow', 'leader', 'membrane', 'helix'].includes(d.mode)) {
+        const theta = (Math.round((Math.atan2(b, a) * 4) / Math.PI) * Math.PI) / 4
+        x = d.x + Math.cos(theta) * Math.hypot(a, b)
+        y = d.y + Math.sin(theta) * Math.hypot(a, b)
+      } else {
+        const side = Math.max(Math.abs(a), Math.abs(b))
+        x = d.x + Math.sign(a || 1) * side
+        y = d.y + Math.sign(b || 1) * side
+      }
+    }
     const tmp = shape(d.mode, d.x, d.y, x, y)
     if (d.tmp) doc.things.pop()
     d.tmp = tmp
@@ -660,14 +717,19 @@ stage.onpointermove = (e) => {
 stage.onpointercancel = stage.onpointerup = (e) => {
   const d = drag
   if (!d) return
+  if (e.type === 'pointercancel') return cancelDrag()
   drag = null
+  if (d.mode === 'marquee') {
+    setSelection(sel)
+    return
+  }
   if (d.mode === 'pan') return
   if (d.mode === 'text') {
     tool('select')
     editText(null, d.x, d.y)
     return
   }
-  if (!['move', 'resize'].includes(d.mode)) {
+  if (!['move', 'resize', 'turn'].includes(d.mode)) {
     if (!d.tmp) {
       inserted(defaultShape(d.mode, d.x, d.y))
       return
@@ -676,7 +738,10 @@ stage.onpointercancel = stage.onpointerup = (e) => {
     mode = 'select'
     toolbar()
   }
-  if (d.moved) finish()
+  if (d.moved) {
+    lastClick = null
+    finish()
+  }
 }
 document.addEventListener('dragstart', (e) => {
   if (e.target.dataset.icon) e.dataTransfer.setData('text/cellfolio', e.target.dataset.icon)
@@ -802,8 +867,16 @@ async function loadDoc(d) {
 async function replaceDoc(d) {
   try {
     await loadDoc(d)
-    snapshot()
+    if (!(await archiveCurrent())) return
+    closeHome()
+    past = []
+    future = []
     doc = d
+    resetChat()
+    activeDraft = id()
+    try {
+      localStorage.cfActive = activeDraft
+    } catch {}
     sel = []
     mode = 'select'
     toolbar()
@@ -845,8 +918,13 @@ $('#open').onchange = async (e) => {
   try {
     const d = engine.validate(JSON.parse(await e.target.files[0].text()))
     if (!valid(d)) throw Error()
+    const keys = new Map(d.things.map((o) => [o.id, id()]))
     d.things.forEach((o) => {
-      o.id = id()
+      o.id = keys.get(o.id)
+      if (o.from) {
+        o.from = keys.get(o.from)
+        o.to = keys.get(o.to)
+      }
       if (o.kind !== 'image') delete o.src
     })
     await replaceDoc(d)
@@ -990,8 +1068,7 @@ const acts = {
   rotate: () => change(() => (one().rot = (one().rot + 15) % 360)),
   front: () =>
     change(() => (doc.things = [...doc.things.filter((o) => !sel.includes(o.id)), ...current()])),
-  back: () =>
-    change(() => (doc.things = [...current(), ...doc.things.filter((o) => !sel.includes(o.id))])),
+  back: () => change(() => (doc.things = [...current(), ...doc.things.filter((o) => !sel.includes(o.id))])),
   info: () =>
     modal(
       nameOf(byId[one().key]),
@@ -1002,7 +1079,7 @@ const acts = {
   help: () =>
     modal(
       'Working in Cellfolio',
-      '<p class="sub">Click or drag an icon onto your figure. Select it to resize, rotate or change its opacity. Double-click text to edit it.</p><div class="kb"><span>Select / pan</span><b>V / H</b><span>Text / arrow / line</span><b>T / A / L</b><span>Rectangle / ellipse</span><b>R / O</b><span>Multiple selection</span><b>Shift + click</b><span>Group / ungroup</span><b>Ctrl / ⌘ G</b><span>Duplicate</span><b>Ctrl / ⌘ D</b><span>Undo</span><b>Ctrl / ⌘ Z</b><span>Save project</span><b>Ctrl / ⌘ S</b></div><p class="sub">Use Build for automatic layouts. Your canvas autosaves locally. Save a copy to Projects to access it via MCP. Use Layers to lock or hide objects. Uploaded images are rasterized. See File → Artwork credits for license details.</p>',
+      '<p class="sub">Drag right to enclose objects or left to include anything touched. Shift adds to the selection, Option / Alt subtracts. Drag the circular handle to rotate. Open Arrange to enter dimensions, align or connect objects.</p><div class="kb"><span>Select / pan</span><b>V / H</b><span>Text / arrow / line</span><b>T / A / L</b><span>Rectangle / ellipse</span><b>R / O</b><span>Duplicate while dragging</span><b>Alt / ⌥</b><span>Constrain movement or angle</span><b>Shift</b><span>Bypass snapping</span><b>Ctrl / ⌘</b><span>Copy / paste style</span><b>⌘ ⌥ C / V</b><span>Multiple selection</span><b>Shift + click</b><span>Group / ungroup</span><b>Ctrl / ⌘ G</b><span>Duplicate</span><b>Ctrl / ⌘ D</b><span>Undo</span><b>Ctrl / ⌘ Z</b><span>Save project</span><b>Ctrl / ⌘ S</b></div><p class="sub">Use Build for automatic layouts. Your canvas autosaves locally. Save a copy to Projects to access it via MCP. Use Layers to lock or hide objects. Uploaded images are rasterized. See File → Artwork credits for license details.</p>',
     ),
 }
 document.addEventListener('pointerdown', (e) => {
@@ -1055,6 +1132,11 @@ document.addEventListener('click', (e) => {
       setSelection([k])
       break
     case 'add':
+      if (['membrane', 'helix'].includes(k)) {
+        tool(k)
+        toast('Drag to draw. Hold Shift to constrain the angle.')
+        break
+      }
       inserted(defaultShape(k))
       break
     case 'word':
@@ -1085,15 +1167,26 @@ $('#options').onchange = (e) => {
   })
 }
 document.addEventListener('keydown', (e) => {
-  if (dialog.open || drag || /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return
+  if (!home.hidden && e.key === 'Escape' && !dialog.open && e.target.tagName !== 'INPUT') {
+    closeHome()
+    return
+  }
+  if (drag && e.key === 'Escape') {
+    cancelDrag()
+    return
+  }
+  if (!home.hidden || dialog.open || drag || /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return
   const k = e.key.toLowerCase(),
     mod = e.ctrlKey || e.metaKey
   if (mod) {
     let fn = {
+      x: acts.cut,
       g: toggleGroup,
+      '[': e.shiftKey ? acts.back : acts.lower,
+      ']': e.shiftKey ? acts.front : acts.raise,
       a: () => setSelection(doc.things.filter((o) => !o.locked && !o.hidden).map((o) => o.id)),
-      c: () => (clip = clone(current())),
-      v: () => pasteItems(clip),
+      c: e.altKey ? acts.copyStyle : acts.copy,
+      v: e.altKey ? acts.pasteStyle : acts.paste,
       s: acts.project,
       d: acts.duplicate,
       z: e.shiftKey ? acts.redo : acts.undo,
@@ -1137,6 +1230,7 @@ function startStudio() {
   toolbar()
   paint()
   save()
+  ready = true
   loadDoc(doc)
     .then(canvas)
     .catch(() => toast('Some artwork could not load. Reload to retry.'))

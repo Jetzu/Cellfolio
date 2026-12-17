@@ -40,6 +40,14 @@ const properties = {
   locked: { type: 'boolean' },
   flip: { type: 'boolean' },
   group: str('Shared group ID'),
+  stroke: str('Outline hex color'),
+  radius: num,
+  noFill: { type: 'boolean' },
+  flipY: { type: 'boolean' },
+  align: { type: 'string', enum: ['start', 'middle', 'end'] },
+  bend: { type: 'number', minimum: -1, maximum: 1 },
+  tip: { type: 'string', enum: ['open', 'bar', 'double'] },
+  brush: { type: 'string', enum: ['helix', 'membrane'] },
 }
 const objectSpec = schema(properties, ['kind', 'x', 'y', 'w', 'h'])
 const objects = {
@@ -236,7 +244,7 @@ export function service(engine, store, origin) {
     const { method, id, params } = message
     const base = { jsonrpc: '2.0', id: id ?? null }
     if (method?.startsWith('notifications/')) return null
-    const info = { name: 'cellfolio', version: '2.0.0' },
+    const info = { name: 'cellfolio', version: '2.2.0' },
       capabilities = { tools: {} }
     if (method === 'server/discover')
       return { ...base, result: { supportedVersions: ['2026-07-28'], capabilities, serverInfo: info } }
@@ -244,13 +252,9 @@ export function service(engine, store, origin) {
       return {
         ...base,
         result: {
-          protocolVersion: [
-            '2024-11-05',
-            '2025-03-26',
-            '2025-06-18',
-            '2025-11-25',
-            '2026-07-28',
-          ].includes(params?.protocolVersion)
+          protocolVersion: ['2024-11-05', '2025-03-26', '2025-06-18', '2025-11-25', '2026-07-28'].includes(
+            params?.protocolVersion,
+          )
             ? params.protocolVersion
             : '2025-11-25',
           serverInfo: info,

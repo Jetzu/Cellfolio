@@ -20,7 +20,7 @@ for p in a.rglob('*'):
   continue
  if not p.is_file():continue
  if not q.exists():
-  assert p.name.endswith('.arm64.bin')
+  assert p.name.endswith('.arm64.bin') or p.name=='CellfolioAssistant'
   shutil.copy2(p,dest)
   continue
  if filecmp.cmp(p,q,shallow=False):continue

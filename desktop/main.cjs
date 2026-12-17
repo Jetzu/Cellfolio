@@ -49,6 +49,11 @@ async function setup() {
       if (url.host !== 'studio' || url.username || url.password)
         return new Response('Forbidden', { status: 403 })
       const name = url.pathname === '/' ? '/index.html' : url.pathname
+      if (name === '/api/assistant') {
+        if (request.headers.get('origin') && request.headers.get('origin') !== base)
+          return new Response('Forbidden', { status: 403 })
+        return require('./assistant.cjs')(request)
+      }
       if (name === '/api/figures' || name.startsWith('/api/figures/')) {
         const origin = request.headers.get('origin')
         if (origin && origin !== base) return new Response('Forbidden', { status: 403 })
@@ -101,6 +106,7 @@ async function setup() {
       {
         label: 'File',
         submenu: [
+          { label: 'Home', accelerator: 'CmdOrCtrl+Shift+H', click: act('home') },
           { label: 'New Figure', accelerator: 'CmdOrCtrl+N', click: act('new') },
           { label: 'Open Project…', accelerator: 'CmdOrCtrl+O', click: act('open') },
           { label: 'Save Project File…', accelerator: 'CmdOrCtrl+S', click: act('project') },

@@ -31,8 +31,8 @@ async function templatesUI(container) {
   )
 }
 let draft
-function builder() {
-  draft = clone(presets[0])
+function builder(plan) {
+  draft = clone(plan || presets[0])
   modal(
     'Figure builder',
     '<div class="build"><div class="inputs"><label>Figure title<input id="draftTitle" required maxlength="80"></label><div class="row"><label>Layout<select id="typeLayout">' +
@@ -50,6 +50,8 @@ function builder() {
       else toast('Enter a title and all labels.')
     },
   )
+  $('#typeLayout').value = draft.layout || 'pathway'
+  $('#palette').value = draft.palette || 'violet'
   $('#draftTitle').value = draft.name
   $('#draftTitle').oninput = (e) => {
     draft.name = e.target.value
@@ -76,6 +78,10 @@ async function previewDraft() {
     target = $('#diagram')
   if (!target) return
   try {
+    if (draft.steps.some((s) => !s.icon)) {
+      target.textContent = 'Click each question mark to choose an icon for the unmatched label.'
+      return
+    }
     const figure = engine.compose(draft)
     await loadDoc(figure)
     if (token !== previewToken) return
@@ -85,15 +91,29 @@ async function previewDraft() {
     if (token === previewToken) target.textContent = 'Choose an icon and enter a label for each step.'
   }
 }
+const unknownIcon =
+  'data:image/svg+xml;charset=utf-8,' +
+  encodeURIComponent(
+    '<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48"><text x="12" y="36" font-size="38" fill="#6a48dd">?</text></svg>',
+  )
 function stepUI() {
+  $('#dialog button.primary').disabled = draft.steps.some((s) => !s.icon)
+  draft.steps.forEach((s, i) => {
+    if (s.icon)
+      loadIcon(s.icon)
+        .then((data) => {
+          if (draft.steps[i] === s && $$('#steps img')[i]) $$('#steps img')[i].src = data
+        })
+        .catch(() => {})
+  })
   $('#finder').hidden = true
   $('#steps').innerHTML = draft.steps
     .map(
       ({ icon, label }, i) =>
         '<div class="row step"><button type="button" aria-label="Change icon" title="Change icon"><img alt="' +
-        esc(nameOf(byId[icon])) +
+        (icon ? esc(nameOf(byId[icon])) : 'Choose an icon') +
         '" src="' +
-        (art[icon] || '') +
+        (art[icon] || (icon ? '' : unknownIcon)) +
         '"></button><input required aria-label="Label ' +
         (i + 1) +
         '" maxlength="48" value="' +
@@ -129,6 +149,9 @@ function stepUI() {
   icons()
   previewDraft()
 }
+function planLabel(i, a) {
+  return draft.fromChat ? draft.steps[i].label : nameOf(a).slice(0, 48)
+}
 function pickIcon(i) {
   const finder = $('#finder')
   finder.hidden = false
@@ -140,9 +163,7 @@ function pickIcon(i) {
     grid = finder.querySelector('.choices')
   finder.querySelector('button').onclick = () => (finder.hidden = true)
   function results() {
-    const list = input.value
-      ? engine.search(input.value, 40).map((r) => byId[r.id])
-      : ordered.slice(0, 30)
+    const list = input.value ? engine.search(input.value, 40).map((r) => byId[r.id]) : ordered.slice(0, 30)
     grid.innerHTML = ''
     if (!list.length) grid.textContent = 'No matches'
     for (const a of list) {
@@ -155,7 +176,7 @@ function pickIcon(i) {
         .then((data) => (el.firstChild.src = data))
         .catch(() => (el.disabled = true))
       el.onclick = () => {
-        draft.steps[i] = { icon: a.id, label: nameOf(a).slice(0, 48) }
+        draft.steps[i] = { icon: a.id, label: planLabel(i, a) }
         stepUI()
       }
     }
@@ -272,6 +293,7 @@ function openHash() {
   const m = location.hash.match(/^#figure=([\da-f-]+)$/)
   if (m) {
     history.replaceState(null, '', location.pathname + location.search)
+    closeHome()
     openRecord(m[1])
   }
 }
@@ -306,55 +328,23 @@ function toggleGroup() {
 }
 function duplicateItems(arr) {
   const groups = new Map()
+  const keys = new Map(arr.map((o) => [o.id, id()]))
   return clone(arr).map((o) => {
+    if (o.from && o.to) {
+      if (keys.has(o.from) && keys.has(o.to)) {
+        o.from = keys.get(o.from)
+        o.to = keys.get(o.to)
+      } else {
+        delete o.from
+        delete o.to
+      }
+    }
     if (o.group) {
       if (!groups.has(o.group)) groups.set(o.group, id())
       o.group = groups.get(o.group)
     }
-    return { ...o, id: id(), x: o.x + 24, y: o.y + 24 }
+    return { ...o, id: keys.get(o.id), x: o.x + 24, y: o.y + 24 }
   })
-}
-function align(axis, type) {
-  const a = current(),
-    size = axis === 'x' ? 'w' : 'h'
-  if (a.length < 2) return
-  const min = Math.min(...a.map((o) => o[axis])),
-    max = Math.max(...a.map((o) => o[axis] + o[size]))
-  change(() => {
-    if (type === 'space') {
-      const gap = (max - min - a.reduce((s, o) => s + o[size], 0)) / (a.length - 1)
-      let pos = min
-      for (const o of a.sort((u, v) => u[axis] - v[axis])) {
-        o[axis] = pos
-        pos += o[size] + gap
-      }
-    } else for (const o of a) o[axis] = min + (max - min - o[size]) * Number(type)
-  })
-}
-function arrange() {
-  const entries = [
-    ['x', '0', 'Left edges'],
-    ['x', '.5', 'Horizontal centers'],
-    ['x', '1', 'Right edges'],
-    ['y', '0', 'Top edges'],
-    ['y', '.5', 'Vertical centers'],
-    ['y', '1', 'Bottom edges'],
-    ['x', 'space', 'Space horizontally'],
-    ['y', 'space', 'Space vertically'],
-  ]
-  modal(
-    'Align and distribute',
-    '<div class="arrange">' +
-      entries.map(([a, t, l]) => '<button type="button" class="border">' + l + '</button>').join('') +
-      '</div>',
-  )
-  $$('.arrange button').forEach(
-    (b, i) =>
-      (b.onclick = () => {
-        dialog.close()
-        align(...entries[i])
-      }),
-  )
 }
 function layerUI(el) {
   const fragment = document.createDocumentFragment()
@@ -399,11 +389,7 @@ function layerUI(el) {
 function advancedOptions(o) {
   if (sel.length > 1) {
     const same = o.group && current().every((x) => x.group === o.group)
-    return (
-      btn('group', same ? 'ungroup' : 'group', '', same ? 'Ungroup' : 'Group') +
-      btn('align', 'align-horizontal-justify-center', '', 'Align and distribute') +
-      sep
-    )
+    return btn('group', same ? 'ungroup' : 'group', '', same ? 'Ungroup' : 'Group') + sep
   }
   if (o.key || o.src)
     return btn('flip', 'flip-horizontal-2', '', 'Flip horizontally', o.flip ? 'active' : '')
@@ -440,7 +426,7 @@ Object.assign(acts, {
   saveCopy,
   refreshProjects: panelUI,
   group: toggleGroup,
-  align: arrange,
+  align: () => openPanel('arrange'),
   print: printFigure,
   flip: () => change(() => (one().flip = !one().flip)),
   italic: () => change(() => (one().italic = !one().italic)),
@@ -453,6 +439,3 @@ Object.assign(acts, {
     toast(snap ? 'Snap to 20 px grid enabled' : 'Grid off')
   },
 })
-startStudio()
-window.addEventListener('hashchange', openHash)
-openHash()

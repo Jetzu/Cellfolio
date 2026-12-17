@@ -5,6 +5,42 @@ const esc = (s) =>
     (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' })[c],
   )
 
+// Parameterize both brushes along the same quadratic curve as the connector.
+function brushPath(type, length, bend, stroke, color) {
+  const count = Math.max(2, Math.min(480, Math.round(length / (stroke * (type === 'helix' ? 1.5 : 3.3)))))
+  let result = '',
+    first = '',
+    second = ''
+  const point = (t, offset) => {
+    const angle = Math.atan2(2 * bend * (1 - 2 * t), length)
+    return [t * length - offset * Math.sin(angle), 2 * t * (1 - t) * bend + offset * Math.cos(angle)].map(
+      (x) => Math.round(x * 100) / 100,
+    )
+  }
+  for (let i = 0; i <= count; i++) {
+    const t = i / count
+    if (type === 'membrane') {
+      const [x, y] = point(t, 0)
+      const angle = (Math.atan2(2 * bend * (1 - 2 * t), length) * 180) / Math.PI
+      const lipid = path('M-.65 -3.4V-.45M.65 -3.4V-.45', 'none', color, 0.48) + cir(0, -4.7, 1.3, color)
+      result += group(
+        'translate(' + x + ' ' + y + ') rotate(' + angle + ') scale(' + stroke + ')',
+        lipid + group('rotate(180)', lipid),
+      )
+    } else {
+      const d = Math.sin((i * Math.PI) / 7) * 4.2 * stroke
+      const a = point(t, d),
+        b = point(t, -d)
+      first += (i ? 'L' : 'M') + a.join(' ')
+      second += (i ? 'L' : 'M') + b.join(' ')
+      if (i % 2 === 0)
+        result += path('M' + a.join(' ') + 'L' + b.join(' '), 'none', '#91b7ce', stroke * 0.55)
+    }
+  }
+  if (type === 'helix')
+    result += path(first, 'none', color, stroke) + path(second, 'none', '#279eaa', stroke)
+  return result
+}
 function svgThing(o, edit) {
   if (o.hidden) return ''
   const { w, h, color: c, weight: sw = 3 } = o
@@ -21,13 +57,16 @@ function svgThing(o, edit) {
       esc(o.src || art[o.key] || '') +
       '"/>'
   if (o.flip && (o.key || o.src)) b = group('translate(' + w + ' 0) scale(-1 1)', b)
+  if (o.flipY && (o.key || o.src)) b = group('translate(0 ' + h + ') scale(1 -1)', b)
   if (o.kind === 'text')
     b =
       '<text x="' +
-      w / 2 +
+      (o.align === 'start' ? 0 : o.align === 'end' ? w : w / 2) +
       '" y="' +
       (h / 2 + o.fs * 0.345) +
-      '" text-anchor="middle" fill="' +
+      '" text-anchor="' +
+      (o.align || 'middle') +
+      '" fill="' +
       c +
       '" font-style="' +
       (o.italic ? 'italic' : 'normal') +
@@ -38,6 +77,14 @@ function svgThing(o, edit) {
       '">' +
       esc(o.text) +
       '</text>'
+  const appearance =
+    ' fill="' +
+    (o.noFill ? 'none' : c) +
+    '" stroke="' +
+    (o.stroke || 'none') +
+    '" stroke-width="' +
+    sw +
+    '"'
   if (o.kind === 'ellipse')
     b =
       '<ellipse cx="' +
@@ -48,10 +95,11 @@ function svgThing(o, edit) {
       w / 2 +
       '" ry="' +
       h / 2 +
-      '" fill="' +
-      c +
-      '"/>'
-  if (o.kind === 'rect') b = '<rect width="' + w + '" height="' + h + '" rx="6" fill="' + c + '"/>'
+      '"' +
+      appearance +
+      '/>'
+  if (o.kind === 'rect')
+    b = '<rect width="' + w + '" height="' + h + '" rx="' + (o.radius ?? 6) + '"' + appearance + '/>'
   if (['arrow', 'line', 'leader'].includes(o.kind)) {
     let x = o.rx ? w : 0,
       y = o.ry ? h : 0,
@@ -59,15 +107,25 @@ function svgThing(o, edit) {
       v = h - y,
       l = Math.hypot(w, h),
       a = (Math.atan2(v - y, u - x) * 180) / Math.PI
+    const curve = (o.bend || 0) * l,
+      angle = (Math.atan2(2 * curve, l) * 180) / Math.PI
+    const trace = 'M0 0Q' + l / 2 + ' ' + curve + ' ' + l + ' 0'
+    const tip =
+      o.tip === 'bar'
+        ? path('M0 ' + -sw * 3 + 'V' + sw * 3, 'none', c, sw)
+        : o.tip === 'open'
+          ? path('M' + -sw * 4 + ' ' + -sw * 2 + 'L0 0L' + -sw * 4 + ' ' + sw * 2, 'none', c, sw)
+          : path('M0 0l-' + sw * 5 + ' -' + sw * 2.35 + 'v' + sw * 4.7 + 'Z', c)
     b = group(
       'translate(' + x + ' ' + y + ') rotate(' + a + ')',
-      path('M0 0H' + Math.max(0, l - (o.kind === 'arrow' ? sw * 3 : 0)), 'none', c, sw) +
+      (o.brush ? brushPath(o.brush, l, curve, sw, c) : path(trace, 'none', c, sw)) +
         (o.kind === 'arrow'
-          ? path('M' + l + ' 0l-' + sw * 5 + ' -' + sw * 2.35 + 'v' + sw * 4.7 + 'Z', c)
+          ? group('translate(' + l + ' 0) rotate(' + -angle + ')', tip) +
+            (o.tip === 'double' ? group('rotate(' + (180 + angle) + ')', tip) : '')
           : o.kind === 'leader'
             ? cir(l, 0, 4, c)
             : '') +
-        (edit ? '<path d="M0 0H' + l + '" fill="none" stroke="transparent" stroke-width="14"/>' : ''),
+        (edit ? path(trace, 'none', 'transparent', Math.max(14, sw)) : ''),
     )
   }
   if (o.dashed) b = b.replace('<path ', '<path stroke-dasharray="' + sw * 3 + ' ' + sw * 2 + '" ')
@@ -115,6 +173,11 @@ function svgDoc(d, edit = false, transparent = false) {
 }
 
 function credit(o) {
+  if (o?.health)
+    return (
+      o.name +
+      ' · Health Icons (CC0), recolored · https://healthicons.org/ · https://creativecommons.org/publicdomain/zero/1.0/'
+    )
   if (o?.pdb)
     return (
       o.name +

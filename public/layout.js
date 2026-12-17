@@ -44,6 +44,9 @@ function createEngine(library) {
   }))
     if (index.has(i)) index.get(i).label = l
   const collections = {
+    Health: (a) => a.author === 'Health Icons',
+    Lab: (a) =>
+      /lab_apparatus|equipment|cell_culture|devices|imaging|diagnostics|procedures/i.test(a.category),
     Cells: (a) =>
       ['Cells', 'Cell_types', 'Cell_lines'].includes(a.category) ||
       (/\b(cells?|t lymphocyte|lymphocytes?|macrophages?|monocytes?|erythrocytes?|neutrophils?|granulocytes?|platelets?|adipocytes?|astrocytes?|hepatocytes?|leukocytes?|osteoblasts?|osteoclasts?|microglia|neurons?|fibroblasts?|dendritic|plasmablast|eosinophil|basophil|keratinocyte|myelocyte|promyelocyte|oocyte|sperm)\b/.test(
@@ -131,9 +134,7 @@ function createEngine(library) {
     const centers = steps.map((s, i) => {
       const theta = -Math.PI / 2 + (2 * Math.PI * i) / n
       const occupied = grid && i >= cols ? n - cols : cols
-      const x = loop
-        ? w / 2 + 435 * Math.cos(theta)
-        : (w - occupied * span) / 2 + span * (0.5 + (i % cols))
+      const x = loop ? w / 2 + 435 * Math.cos(theta) : (w - occupied * span) / 2 + span * (0.5 + (i % cols))
       const y = loop ? 545 + 338 * Math.sin(theta) : grid ? 270 + 374 * Math.floor(i / cols) : 315
       return { x, y }
     })
@@ -229,6 +230,22 @@ function createEngine(library) {
       requireValue(!ids.has(a.id), 'Duplicate object ID')
       ids.add(a.id)
       if (key(o.group)) a.group = o.group
+      if (['line', 'arrow', 'leader'].includes(o.kind)) {
+        if (key(o.from) && key(o.to) && o.from !== o.to) {
+          a.from = o.from
+          a.to = o.to
+        }
+        if (o.kind === 'line' && ['membrane', 'helix'].includes(o.brush)) a.brush = o.brush
+        if (number(o.bend, -1, 1)) a.bend = o.bend
+        if (['bar', 'double', 'open'].includes(o.tip)) a.tip = o.tip
+      }
+      if (['rect', 'ellipse'].includes(o.kind)) {
+        if (color(o.stroke)) a.stroke = o.stroke
+        if (number(o.radius, 0, 5000)) a.radius = o.radius
+        if (o.noFill === true) a.noFill = true
+      }
+      if (o.kind === 'text' && ['start', 'middle', 'end'].includes(o.align)) a.align = o.align
+      if (o.flipY === true) a.flipY = true
       if (number(o.rot)) a.rot = o.rot
       if (number(o.opacity, 0, 1)) a.opacity = o.opacity
       if (number(o.hue, 0, 360)) a.hue = o.hue
@@ -239,8 +256,7 @@ function createEngine(library) {
         a.key = o.key
       } else if (o.kind === 'image') {
         requireValue(
-          typeof o.src === 'string' &&
-            /^data:image\/(?:png|webp|jpeg);base64,[A-Za-z0-9+/=]+$/.test(o.src),
+          typeof o.src === 'string' && /^data:image\/(?:png|webp|jpeg);base64,[A-Za-z0-9+/=]+$/.test(o.src),
           'Invalid image',
         )
         a.src = o.src

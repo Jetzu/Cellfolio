@@ -14,7 +14,7 @@ def write(rel,content):
  p.parent.mkdir(parents=True,exist_ok=True)
  p.write_text(content)
 write('DEBIAN/control','''Package: cellfolio
-Version: 2.1.0
+Version: 2.2.0
 Architecture: amd64
 Maintainer: Cellfolio Studio <studio@cellfolio.invalid>
 Section: science
